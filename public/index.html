@@ -125,7 +125,7 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .key.wide{grid-column:1/-1;min-height:42px}
 .key.go{background:var(--pt);color:var(--ink)}
 .key input{position:absolute;opacity:0;pointer-events:none}
-@media(orientation:landscape) and (max-height:500px){.keypanel{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.key{min-height:42px;font-size:14.5px;padding:4px 10px}.key.wide{grid-column:span 3;min-height:42px}#newBtn{grid-column:span 2}}
+@media(orientation:landscape) and (max-height:500px){.keypanel{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.key{min-height:42px;font-size:14.5px;padding:4px 10px}.key.wide{grid-column:span 3;min-height:42px}#newBtn{grid-column:span 2}.keypanel:has(#newBtn[hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}}
 .note{font-size:13px;color:var(--dim);margin:0}
 .pad{max-width:620px;margin:0 auto}
 .mults{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -172,12 +172,12 @@ td{color:var(--dim)}td.best{color:#fff}
 
 /* pre-game: the board is the arrival screen; rows and score bug become buttons */
 .strip{align-items:center}
-.fmt{background:none;border:0;padding:0 2px;min-height:44px;display:inline-flex;align-items:center;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:5px}
+.fmt{background:none;border:0;padding:0 2px;min-height:44px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:5px}
 button.row{border:0;padding:0;width:100%;text-align:left}
 .row.edit{min-height:max(44px,calc(var(--rs) * 1.12))}
-.row.edit .avg{text-decoration:underline dotted;text-underline-offset:3px}
-.add{min-height:44px;width:100%;background:none;border:2px dashed var(--line);color:var(--dim);font:800 16px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase}
-.add:hover{color:var(--paper);border-color:var(--dim)}
+.row.edit .avg{line-height:1.6;text-decoration:underline dotted;text-underline-offset:3px}
+.add{min-height:44px;width:100%;background:none;border:2px dashed #4a5870;color:var(--paper);font:800 16px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase}
+.add:hover{border-color:var(--dim)}
 
 /* sheets: native dialogs */
 .dlg{background:var(--panel);color:var(--paper);border:0;border-top:6px solid var(--pt);box-shadow:0 24px 60px #000;padding:20px;width:min(470px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto}
@@ -303,8 +303,8 @@ const PAL = [
 ];
 
 const fresh = () => ({cfg:{start:501, dbl:true, names:['Joueur 1','Joueur 2'], colors:[0,1]}, legs:[], darts:[]});
-// A usable saved game; the legacy demo game (flagged by an old key) counts as nothing saved
-const okGame = g => !!g && !g['sam' + 'ple'] && Array.isArray(g.legs) && Array.isArray(g.darts) && [301,501,701].includes(g.cfg?.start)
+// A usable saved game; the old demo game (`sample` flag) counts as nothing saved
+const okGame = g => !!g && !g.sample && Array.isArray(g.legs) && Array.isArray(g.darts) && [301,501,701].includes(g.cfg?.start)
   && Array.isArray(g.cfg.names) && g.cfg.names.length >= 1 && g.cfg.names.length <= 4 && g.cfg.names.every(x => typeof x === 'string' && x);
 const norm = s => s.trim().toLowerCase();
 function loadPlayers() {
