@@ -25,7 +25,7 @@
    COLOUR stage black, white graphic panels, each player's colour as a team tab; no single accent
    TYPE Saira Condensed for names and numbers, system sans for small print
    LAYOUT phone portrait: score bug, board, keys; phone landscape: board at full height | graphics + keys; desktop: board | graphics, stats screen below */
-:root{--stage:#0c1016;--panel:#161d27;--paper:#f6f7f9;--grey:#dfe3e8;--ink:#0b0d10;--mute:#5b6572;--dim:#8d97a5;--line:#263040;--cond:"Saira Condensed","Arial Narrow",sans-serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--pc:#d9323a;--pt:#ff6b70;--pi:#fff}
+:root{--stage:#0c1016;--panel:#161d27;--paper:#f6f7f9;--grey:#dfe3e8;--ink:#0b0d10;--mute:#5b6572;--dim:#8d97a5;--line:#263040;--cond:"Saira Condensed","Arial Narrow",sans-serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--pc:#d9323a;--pt:#ff6b70;--pi:#fff;--t-pop:.6s;--t-shake:.65s;--t-aim:1.3s;--t-bars:.85s;--t-tense:.6s;--t-beat:1s}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{background:var(--stage);color:var(--paper)}
@@ -81,7 +81,7 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .row:not(.on) .nm{color:#2c333c}
 .row.on .tag{background:var(--c);color:var(--ci)}
 .row.bad .tag{background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--ct)}
-.row.bad .rem{animation:shake .4s 2}
+.row.bad .rem{animation:shake var(--t-shake) 2}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
 .vol{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:center;background:var(--panel);padding:8px 10px;border-left:6px solid var(--c)}
@@ -89,7 +89,7 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .chip{min-height:44px;display:grid;place-items:center;font:800 22px/1 var(--cond);border:2px dashed var(--line);color:var(--dim)}
 .chip.f{border:0;background:var(--paper);color:var(--ink)}
 .chip.f.miss{background:#2a3340;color:var(--dim)}
-.chip.pop{animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+.chip.pop{animation:pop var(--t-pop) cubic-bezier(.3,1.5,.5,1)}
 @keyframes pop{from{transform:scale(.4) skewX(-12deg);opacity:0}}
 .vtot{font:800 40px/1 var(--cond);color:var(--ct);min-width:2.4ch;text-align:right;font-variant-numeric:tabular-nums;padding-left:4px}
 .co{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:var(--c);color:var(--ci);padding:7px 12px;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
@@ -111,8 +111,13 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 #board [data-m]:hover{filter:brightness(1.15)}
 #board text{font:800 25px var(--cond);fill:#f3efe2;pointer-events:none}
 #board .rim{fill:#111;stroke:var(--pt);stroke-width:4}
-#board .aim{animation:aim .8s steps(2) infinite}
+#board .aim{animation:aim var(--t-aim) steps(2) infinite}
 @keyframes aim{50%{fill:#fff!important}}
+/* match point: everything but the target sector dims, softly */
+#board [data-m]{transition:filter var(--t-tense)}
+#board.tense [data-m]:not(.aim){filter:brightness(.42)}
+.co.beat{animation:beat var(--t-beat) ease-in-out infinite}
+@keyframes beat{0%,30%,100%{transform:none}12%{transform:scale(1.05)}42%{transform:scale(1.03)}}
 
 /* keys: game-menu buttons */
 .keypanel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 6px}
@@ -138,6 +143,9 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .sting.bust{background:var(--ink);color:#fff;box-shadow:0 14px 0 -6px var(--ct),0 -10px 0 -4px var(--ct)}
 .sting.small{top:auto;bottom:16%;right:30%;font-size:clamp(30px,7vw,64px);padding:6px 0 2px;text-align:right;padding-right:6vw}
 .sting.turn{top:auto;bottom:16%;left:30%;font-size:clamp(30px,7vw,64px);padding:6px 0 2px;text-align:left;padding-left:6vw;background:var(--paper);box-shadow:inset 14px 0 0 var(--c)}
+/* two-line moments: the name may be 18 letters long, so the band narrows and wraps */
+.sting.two{left:4vw;right:4vw;padding:8px 5vw 5px;text-align:center;font-size:clamp(28px,6vw,56px);line-height:1.02;white-space:normal;overflow-wrap:anywhere}
+.sting .sub{display:block;margin-top:4px;font:700 clamp(15px,3.6vw,28px)/1.15 var(--cond);letter-spacing:.04em}
 
 /* stats screen */
 .stats{margin-top:40px}
@@ -161,7 +169,7 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .hrow .v.best{color:#fff}
 .hrow .bars{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .hrow .bars i{height:5px;background:var(--line)}
-.hrow .bars i b{display:block;height:100%;background:var(--c);transition:width .5s}
+.hrow .bars i b{display:block;height:100%;background:var(--c);transition:width var(--t-bars)}
 .hrow .bars i:first-child b{margin-left:auto}
 .scroll{overflow-x:auto;background:var(--panel);padding:6px 10px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -199,12 +207,13 @@ button.row{border:0;padding:0;width:100%;text-align:left}
 .row2{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
 .row2 .key{min-width:140px}
 
-@media(prefers-reduced-motion:reduce){.row.bad .rem,.chip.pop{animation:none}#board .aim{animation:none;fill:#fff!important}}
+@media(prefers-reduced-motion:reduce){.row.bad .rem,.chip.pop,.co.beat{animation:none}#board [data-m]{transition:none}#board .aim{animation:none;fill:#fff!important}}
 @media(max-width:600px){th,td{padding:7px 4px}}
 </style>
 </head>
 <body>
 <div class="cab">
+<div class="sr" id="live" aria-live="polite"></div>
 <h1>Compteur de fléchettes</h1>
 <main class="game" id="game" data-n="2">
   <section class="gfx" id="gfx" aria-label="Tableau des scores">
@@ -316,41 +325,57 @@ function remember(nm) {
   const l = loadPlayers().filter(x => norm(x) !== norm(nm)); l.unshift(nm.trim());
   try { localStorage.setItem('darts-players', JSON.stringify(l.slice(0, 12))); } catch {}
 }
-let S, mult = 1, mode = 'board', fx = null, snd = true, AC = null, CH = null;
+let S, mult = 1, mode = 'board', fx = null, snd = true, AC = null, CH = null, bus = null;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Every animation length in one place (ms); the CSS ones are the --t-* variables in :root
+const T = {fly:400, wobble:420, shake:350, small:1550, big:2600, fallAt:1900, fallStep:150, fall:650};
 const pcol = i => PAL[(S.cfg.colors?.[i] ?? i) % PAL.length];
 const cv = p => `--c:${p.c};--ci:${p.i};--ct:${p.t}`;
 
-// Sound: short synthesized effects, started from a tap
+// Sound: short synthesized effects, started from a tap. All go through one bus, so cutting the bus silences scheduled ones too
 function tone(f, at, dur, type = 'sine', vol = .25, to) {
   const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at;
+  bus ??= AC.createGain(); bus.connect(AC.destination);
   o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+  o.connect(g).connect(bus); o.start(t); o.stop(t + dur);
 }
+const stopAudio = () => { try { bus?.disconnect(); } catch {} bus = null; };
 function play(kind, at = 0) {
-  if (!snd) return;
+  if (!snd || document.hidden) return;
   try {
     AC ??= new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
-    if (kind === 'hit') { tone(160, at + .2, .14, 'sine', .55, 55); tone(1400, at + .2, .02, 'triangle', .12); }
-    if (kind === 'miss') tone(300, at + .15, .25, 'sine', .15, 120);
-    if (kind === 'bust') { tone(140, at + .25, .45, 'sawtooth', .18); tone(105, at + .25, .45, 'square', .08); }
-    if (kind === 'party') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, at + .3 + i * .09, .22, 'triangle', .2));
-    if (kind === 'big') [392, 523, 659].forEach((f, i) => tone(f, at + .25 + i * .07, .18, 'triangle', .16));
+    if (kind === 'hit') { tone(160, at, .14, 'sine', .55, 55); tone(1400, at, .02, 'triangle', .12); }
+    if (kind === 'miss') tone(300, at, .25, 'sine', .15, 120);
+    if (kind === 'bust') { tone(140, at, .45, 'sawtooth', .18); tone(105, at, .45, 'square', .08); }
+    if (kind === 'party') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, at + i * .09, .22, 'triangle', .2));
+    if (kind === 'big') [392, 523, 659].forEach((f, i) => tone(f, at + i * .07, .18, 'triangle', .16));
     if (kind === 'turn') { tone(660, at, .16, 'sine', .1); tone(880, at + .1, .22, 'sine', .1); }
+    if (kind === 'record') [659, 880, 1175, 1568].forEach((f, i) => tone(f, at + i * .08, .2, 'triangle', .18));
+    if (kind === 'lead') tone(300, at, .35, 'sawtooth', .07, 900);
+    if (kind === 'revenge') { tone(220, at, .3, 'square', .08, 440); tone(660, at + .25, .2, 'triangle', .15); }
+    if (kind === 'miss3') [392, 349, 311, 262].forEach((f, i) => tone(f, at + i * .16, .2, 'sawtooth', .09));
+    if (kind === 'stuck') { tone(2000, at, .04, 'triangle', .18); tone(2600, at + .07, .05, 'triangle', .18); }
+    if (kind === 'finish') { tone(196, at, .3, 'sine', .14); tone(196, at + .35, .3, 'sine', .14); }
+    // Heartbeat on match point: 60 per minute, 6 beats, a "lub" and a softer "dub"
+    if (kind === 'heart') for (let i = 0; i < 6; i++) { tone(75, at + i, .16, 'sine', .5, 45); tone(65, at + i + .2, .14, 'sine', .35, 40); }
   } catch {}
 }
+const SND = {win:'party', 180:'party', vol:'big', bull:'big', triple:'big'};
 
 // Stingers: a slanted band wipes across the screen, holds, and leaves
 let timers = [];
-const clearT = () => { timers.forEach(clearTimeout); timers = []; document.querySelectorAll('.sting').forEach(e => e.remove()); };
-function sting(text, kind, pal, at) {
+const clearT = () => { timers.forEach(clearTimeout); timers = []; document.querySelectorAll('.sting').forEach(e => e.remove()); stopAudio(); $('live').textContent = ''; };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
+function sting(text, kind, pal, at, sub, say) {
   timers.push(setTimeout(() => {
     const el = document.createElement('div');
     el.className = 'sting ' + kind; if (pal) el.style.cssText = cv(pal);
     el.textContent = text; el.setAttribute('aria-hidden', 'true');
+    if (sub) { const s = document.createElement('span'); s.className = 'sub'; s.textContent = sub; el.classList.add('two'); el.appendChild(s); }
+    if (say) $('live').textContent = sub ? `${text}. ${sub}` : text;
     document.body.appendChild(el);
-    const dur = kind === 'big' ? 1500 : 900, from = kind === 'turn' ? '110%' : '-110%', to = kind === 'turn' ? '-110%' : '110%';
+    const dur = kind === 'big' ? T.big : T.small, from = kind === 'turn' ? '110%' : '-110%', to = kind === 'turn' ? '-110%' : '110%';
     const a = el.animate(RM ? [{opacity:0}, {opacity:1, offset:.15}, {opacity:1, offset:.85}, {opacity:0}] : [
       {transform:`translateX(${from}) skewX(-12deg)`},
       {transform:'translateX(0) skewX(-12deg)', offset:.16, easing:'linear'},
@@ -363,44 +388,50 @@ function sting(text, kind, pal, at) {
 
 function runFx() {
   const f = fx; fx = null; if (!f) return;
-  const flies = f.dart && !RM, land = flies ? 230 : 0;
+  const flies = f.dart && !RM, land = flies ? T.fly : 0;
   if (flies) {
     const ds = $('hits').querySelectorAll('.dart'), el = ds[ds.length - 1];
     if (el) {
       const {x, y} = f.d;
       el.animate([{transform:`translate(${x + 110}px,${y + 320}px) scale(3) rotate(-25deg)`, opacity:.2}, {transform:`translate(${x}px,${y}px) scale(1)`, opacity:1}], {duration:land, easing:'cubic-bezier(.25,.6,.35,1)'});
-      el.animate([{transform:`translate(${x}px,${y}px) rotate(0)`}, {transform:`translate(${x}px,${y}px) rotate(-5deg)`}, {transform:`translate(${x}px,${y}px) rotate(3deg)`}, {transform:`translate(${x}px,${y}px) rotate(0)`}], {duration:260, delay:land});
-      $('board').animate([{transform:'none'}, {transform:'translate(3px,-3px) rotate(.6deg)'}, {transform:'translate(-2px,1px) rotate(-.4deg)'}, {transform:'none'}], {duration:220, delay:land});
+      el.animate([{transform:`translate(${x}px,${y}px) rotate(0)`}, {transform:`translate(${x}px,${y}px) rotate(-5deg)`}, {transform:`translate(${x}px,${y}px) rotate(3deg)`}, {transform:`translate(${x}px,${y}px) rotate(0)`}], {duration:T.wobble, delay:land});
+      $('board').animate([{transform:'none'}, {transform:'translate(3px,-3px) rotate(.6deg)'}, {transform:'translate(-2px,1px) rotate(-.4deg)'}, {transform:'none'}], {duration:T.shake, delay:land});
     }
   }
-  if (f.closed && !f.won && !RM) $('hits').querySelectorAll('.dart').forEach((el, i) => { const x = +el.dataset.x, y = +el.dataset.y; el.animate([{transform:`translate(${x}px,${y}px)`, opacity:1}, {transform:`translate(${x}px,${y + 45}px) rotate(12deg)`, opacity:0}], {duration:380, delay:1100 + i * 90, fill:'forwards', easing:'ease-in'}); });
-  play(f.ev?.bust ? 'bust' : f.d.m ? 'hit' : 'miss');
+  if (f.closed && !f.won && !RM) $('hits').querySelectorAll('.dart').forEach((el, i) => { const x = +el.dataset.x, y = +el.dataset.y; el.animate([{transform:`translate(${x}px,${y}px)`, opacity:1}, {transform:`translate(${x}px,${y + 45}px) rotate(12deg)`, opacity:0}], {duration:T.fall, delay:T.fallAt + i * T.fallStep, fill:'forwards', easing:'ease-in'}); });
+  // Sounds are scheduled on the audio clock so the impact lands with the dart and each jingle with its band
+  play(f.ev?.id === 'bust' ? 'bust' : f.d.m ? 'hit' : 'miss', land / 1000);
   let next = land + 100;
   if (f.ev) {
-    sting(f.ev.t, f.ev.k, f.ev.pal, land);
-    next = land + (f.ev.k === 'big' ? 1500 : 900);
-    if (f.ev.party) play('party');
-    else if (f.ev.k === 'small' && f.ev.loud) play('big');
+    sting(f.ev.t, f.ev.k, f.ev.pal, land, f.ev.sub, f.ev.say);
+    next = land + (f.ev.k === 'big' ? T.big : T.small);
+    if (f.ev.id !== 'bust') play(SND[f.ev.id] ?? f.ev.id, land / 1000 + .1);
   }
-  if (f.next && S.cfg.names.length > 1) { sting(`À ${f.next.name}`, 'turn', f.next.pal, next); play('turn', next / 1000); }
+  let end = next;
+  if (f.next && S.cfg.names.length > 1) {
+    sting(f.next.t, 'turn', f.next.pal, next, f.next.sub, !!f.next.sub); play(f.next.sub ? 'finish' : 'turn', next / 1000);
+    end = next + T.small;
+  }
+  if (f.tense) play('heart', end / 1000 + .2);
 }
 
+// MOMENTS:BEGIN pure game logic and moment detection, no DOM: tests/moments.test.mjs loads this block
 const val = d => d.m * d.n;
 const lab = d => !d.m ? 'Raté' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : (['','','D','T'][d.m] + d.n);
 
-function replay() {
-  const n = S.cfg.names.length, rem = Array(n).fill(S.cfg.start);
-  const st = S.cfg.names.map(() => ({pts:0, darts:0, visits:[]}));
-  let p = S.legs.length % n, cur = [], winner = -1, lastBust = null;
+function replay(s = S) {
+  const n = s.cfg.names.length, rem = Array(n).fill(s.cfg.start);
+  const st = s.cfg.names.map(() => ({pts:0, darts:0, visits:[]}));
+  let p = s.legs.length % n, cur = [], winner = -1, lastBust = null;
   const close = (sum, bust) => { st[p].visits.push({sum, bust, darts:cur}); st[p].darts += cur.length; if (!bust) st[p].pts += sum; cur = []; };
-  for (const d of S.darts) {
+  for (const d of s.darts) {
     cur.push(d);
-    const s = cur.reduce((a, x) => a + val(x), 0), after = rem[p] - s;
-    const bust = after < 0 || (S.cfg.dbl && after === 1) || (S.cfg.dbl && after === 0 && d.m !== 2);
+    const sum = cur.reduce((a, x) => a + val(x), 0), after = rem[p] - sum;
+    const bust = after < 0 || (s.cfg.dbl && after === 1) || (s.cfg.dbl && after === 0 && d.m !== 2);
     lastBust = null;
-    if (bust) { close(s, true); lastBust = p; p = (p + 1) % n; }
-    else if (after === 0) { rem[p] = 0; close(s, false); winner = p; break; }
-    else if (cur.length === 3) { rem[p] = after; close(s, false); p = (p + 1) % n; }
+    if (bust) { close(sum, true); lastBust = p; p = (p + 1) % n; }
+    else if (after === 0) { rem[p] = 0; close(sum, false); winner = p; break; }
+    else if (cur.length === 3) { rem[p] = after; close(sum, false); p = (p + 1) % n; }
   }
   return {rem, st, p, cur, winner, lastBust};
 }
@@ -426,6 +457,62 @@ function checkout(r, k, dbl) {
   if (k >= 3) for (const a of FIRST) { if (val(a) < r) { const t = two(r - val(a)); if (t) return [a, ...t]; } }
   return null;
 }
+
+// Moments: everything is derived from the state before and after a dart, never stored in S.darts
+const sumOf = ds => ds.reduce((a, d) => a + val(d), 0);
+// S.best = {sum, who, at}: best visit of the evening; malformed or older than 12 h counts as nothing
+const evening = (s, now) => { const b = s.best; return b && typeof b === 'object' && Number.isFinite(b.sum) && b.sum > 0 && typeof b.who === 'string' && b.who && Number.isFinite(b.at) && now - b.at < 12 * 36e5 ? {sum:b.sum, who:b.who, at:b.at} : null; };
+// Highest closed visit of a replay, on top of `from`; a tie keeps the earlier one
+const topVisit = (s, g, from) => { let t = from; g.st.forEach((x, i) => x.visits.forEach(v => { if (!v.bust && (!t || v.sum > t.sum)) t = {sum:v.sum, who:s.cfg.names[i], at:0}; })); return t; };
+// New S.best once a leg ends (or the game is reset): null when there is nothing to keep
+function mergeBest(s, now) { const k = evening(s, now), t = topVisit(s, replay(s), k); return t && t !== k ? {sum:t.sum, who:t.who, at:now} : k; }
+// Match point: not won, and the next dart alone can finish (returns it)
+const matchPoint = (g, s) => g.winner < 0 ? checkout(g.rem[g.p] - sumOf(g.cur), 1, s.cfg.dbl) : null;
+const remAt = (s, g, k) => g.st.map(x => s.cfg.start - x.visits.slice(0, k).reduce((a, v) => a + (v.bust ? 0 : v.sum), 0));
+const leaderOf = r => { const m = Math.min(...r); return r.filter(x => x === m).length === 1 ? r.indexOf(m) : -1; };
+// Overtaking: only when every player has thrown as many visits; ties are skipped, the first leader is not announced
+function overtake(s, g) {
+  const K = g.st[0].visits.length;
+  if (g.st.length < 2 || !K || g.st.some(x => x.visits.length !== K)) return null;
+  const now = leaderOf(remAt(s, g, K)); let old = -1;
+  for (let k = K - 1; k >= 1 && old < 0; k--) old = leaderOf(remAt(s, g, k));
+  return now >= 0 && old >= 0 && old !== now ? {now, old} : null;
+}
+// Stuck darts: same sector, board position known, 10 mm apart at most (1 unit = 1 mm)
+const glued = (a, b) => a.x != null && b.x != null && a.m > 0 && a.m === b.m && a.n === b.n && (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= 100 + 1e-6;
+const stuck = (cur, d) => cur.some(c => glued(c, d)) && !cur.some((c, i) => cur.slice(i + 1).some(c2 => glued(c, c2)));
+
+// What a dart triggers. s: state before the dart (d not in s.darts). Returns the moment band, whether a visit closed,
+// the next-player band (with a "to finish" line on a missed chance) and whether match point follows.
+function detect(s, d, now = Date.now()) {
+  const b = replay(s), a = replay({...s, darts:[...s.darts, d]}), p = b.p, names = s.cfg.names, nm = names[p];
+  const vs = a.st[p].visits, v = vs.length > b.st[p].visits.length ? vs.at(-1) : null, ok = v && !v.bust, sum = v?.sum;
+  const prev = b.st[p].visits.at(-1), known = topVisit(s, b, evening(s, now)), won = a.winner >= 0;
+  const ld = v && !won ? overtake(s, a) : null;
+  const e = (id, t, k, sub, pi = p, say = !!sub) => ({id, t, k, sub, pi, say});
+  let ev = null;
+  if (won) ev = e('win', `${nm} gagne`, 'big');
+  else if (v?.bust) ev = e('bust', 'Bust', 'bust');
+  else if (sum === 180) ev = e('180', '180', 'big');
+  else if (ok && sum >= 80 && known && sum > known.sum) ev = e('record', `Record : ${sum}`, 'small', known.who === nm ? `Ton ancien record : ${known.sum}` : `${known.who} avait fait ${known.sum}`);
+  else if (ld) ev = e('lead', `${names[ld.now]} en tête`, 'small', `devant ${names[ld.old]}`, ld.now);
+  else if (ok && prev?.bust && sum >= 60) ev = e('revenge', 'Revanche', 'small', `${nm} : ${sum} après un bust`);
+  else if (ok && sum >= 100) ev = e('vol', `${sum} !`, 'small');
+  else if (v && v.darts.length === 3 && v.darts.every(x => !x.m)) ev = e('miss3', 'Trois dehors', 'small', 'le mur dit merci');
+  else if (stuck(b.cur, d)) ev = e('stuck', 'Collées !', 'small', undefined, p, true);
+  else if (d.n === 25 && d.m === 2) ev = e('bull', 'Bull !', 'small');
+  else if (d.m === 3) ev = e('triple', `Triple ${d.n}`, 'small');
+  let next = null;
+  if (v && !won) {
+    next = {p:a.p};
+    // Missed chance: the visit had a match-point dart that did not finish, and the next player can finish in a visit
+    const had = v.darts.some((_, k) => checkout(b.rem[p] - sumOf(v.darts.slice(0, k)), 1, s.cfg.dbl));
+    const r = a.rem[a.p];
+    if (had && names.length > 1 && checkout(r, 3, s.cfg.dbl)) { next.t = `À ${names[a.p]} de finir`; next.sub = `il reste ${r} point${r > 1 ? 's' : ''}`; }
+  }
+  return {ev, closed:!!v, won, next, tense:!!matchPoint(a, s)};
+}
+// MOMENTS:END
 
 // Board
 function sector(r1, r2, a0, a1) {
@@ -561,6 +648,7 @@ function render() {
   }).join('');
 
   let aim = null;
+  const ball = matchPoint(g, S);
   const v = $('vol'), m = $('msg'), last = $('last');
   if (over) {
     const s = g.st[g.winner];
@@ -574,7 +662,7 @@ function render() {
     const left = g.rem[g.p] - sum, co = checkout(left, 3 - g.cur.length, S.cfg.dbl);
     aim = co && left <= 170 ? co[0] : null;
     m.style.cssText = cv(tp);
-    if (aim) m.innerHTML = `<div class="co"><span class="k">Finition</span>${co.map(d => `<b>${lab(d)}</b>`).join('')}</div>`;
+    if (aim) m.innerHTML = `<div class="co${ball && mode === 'pad' ? ' beat' : ''}"><span class="k">Finition</span>${co.map(d => `<b>${lab(d)}</b>`).join('')}</div>`;
     else if (S.cfg.dbl && left <= 170 && left > 1) m.innerHTML = `<div class="co soft">Pas de finition en ${3 - g.cur.length} fléchette${g.cur.length < 2 ? 's' : ''} : préparez un double.</div>`;
     else m.innerHTML = '';
     const pp = (g.p - 1 + n) % n, lv = g.st[pp].visits.at(-1);
@@ -582,6 +670,7 @@ function render() {
     last.innerHTML = lv ? `<span>Dernière volée · ${esc(names[pp])}</span>${lv.darts.map(d => `<i>${lab(d)}</i>`).join('')}<b class="${lv.bust ? 'bust' : ''}">${lv.bust ? 'Bust' : lv.sum}</b>` : '';
   }
 
+  $('board').classList.toggle('tense', !!ball && mode === 'board');
   document.querySelectorAll('#board .aim').forEach(e => e.classList.remove('aim'));
   if (aim && !over) document.querySelectorAll(`#board [data-m="${aim.m}"][data-n="${aim.n}"]`).forEach(e => e.classList.add('aim'));
   // Darts on the board: current visit, or the last one faded
@@ -600,17 +689,11 @@ function render() {
 function addDart(d) {
   const b = replay(); if (b.winner >= 0) return;
   clearT();
+  const r = detect(S, d);
   S.darts.push(d);
-  const a = replay(), p = b.p, pal = pcol(p), v = a.st[p].visits.length > b.st[p].visits.length ? a.st[p].visits.at(-1) : null;
-  let ev = null;
-  if (a.winner >= 0) ev = {t:`${S.cfg.names[p]} gagne`, k:'big', party:true, pal};
-  else if (v?.bust) ev = {t:'Bust', k:'bust', bust:true, pal};
-  else if (v?.sum === 180) ev = {t:'180', k:'big', party:true, pal};
-  else if (v?.sum >= 100) ev = {t:`${v.sum} !`, k:'small', loud:true, pal};
-  else if (d.n === 25 && d.m === 2) ev = {t:'Bull !', k:'small', loud:true, pal};
-  else if (d.m === 3) ev = {t:`Triple ${d.n}`, k:'small', loud:true, pal};
-  const next = v && a.winner < 0 ? {name:S.cfg.names[a.p], pal:pcol(a.p)} : null;
-  fx = {d, dart:d.x != null, ev, closed:!!v, won:a.winner >= 0, next};
+  const ev = r.ev && {...r.ev, pal:pcol(r.ev.pi)};
+  const next = r.next && {t:r.next.t ?? `À ${S.cfg.names[r.next.p]}`, sub:r.next.sub, pal:pcol(r.next.p)};
+  fx = {d, dart:d.x != null, ev, closed:r.closed, won:r.won, next, tense:r.tense};
   save(); render(); runFx();
 }
 
@@ -620,11 +703,16 @@ $('board').addEventListener('click', e => {
   const q = pt.matrixTransform(svg.getScreenCTM().inverse());
   addDart({m:+t.dataset.m, n:+t.dataset.n, x:+q.x.toFixed(1), y:+q.y.toFixed(1)});
 });
-const setSnd = on => { snd = on; $('sndBtn').setAttribute('aria-pressed', on); $('sndBtn').setAttribute('aria-label', on ? 'Son activé, couper' : 'Son coupé, activer'); try { localStorage.setItem('darts-sound', on ? '1' : '0'); } catch {} };
+const setSnd = on => { snd = on; if (!on) stopAudio();$('sndBtn').setAttribute('aria-pressed', on); $('sndBtn').setAttribute('aria-label', on ? 'Son activé, couper' : 'Son coupé, activer'); try { localStorage.setItem('darts-sound', on ? '1' : '0'); } catch {} };
 $('sndBtn').onclick = () => setSnd(!snd);
 $('missBtn').onclick = () => addDart({m:0, n:0});
 $('undoBtn').onclick = () => { clearT(); S.darts.pop(); save(); render(); };
-$('nextLeg').onclick = () => { const g = replay(); if (g.winner < 0) return; clearT(); S.legs.push(g.winner); S.darts = []; save(); render(); };
+$('nextLeg').onclick = () => {
+  const g = replay(); if (g.winner < 0) return;
+  clearT();
+  const best = mergeBest(S, Date.now()); if (best) S.best = best; else delete S.best;
+  S.legs.push(g.winner); S.darts = []; save(); render();
+};
 
 $('keys').innerHTML = [...Array(20)].map((_, i) => `<button class="key" type="button" data-n="${i+1}">${i+1}</button>`).join('') + `<button class="key" type="button" data-n="25">25</button>`;
 const setMult = m => { mult = m; document.querySelectorAll('[data-mult]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mult === m)); document.querySelectorAll('#keys button').forEach(b => b.disabled = replay().winner >= 0 || (m === 3 && b.dataset.n === '25')); };
@@ -637,7 +725,7 @@ const setMode = m => {
   $('modeBtn').setAttribute('aria-label', m === 'pad' ? 'Pavé numérique actif, revenir à la cible' : 'Saisir au pavé numérique');
   try { localStorage.setItem('darts-mode', m); } catch {}
 };
-$('modeBtn').onclick = () => setMode(mode === 'pad' ? 'board' : 'pad');
+$('modeBtn').onclick = () => { setMode(mode === 'pad' ? 'board' : 'pad'); render(); };
 
 // Sheets: native dialogs, focus goes back to the control that opened them
 let back = '';
@@ -708,7 +796,9 @@ $('fForm').addEventListener('submit', e => { e.preventDefault(); S.cfg.start = f
 $('newBtn').onclick = () => openDlg($('nDlg'), '#newBtn');
 $('nGo').onclick = () => {
   const {start, dbl, names} = S.cfg, colors = cols();
+  const best = mergeBest(S, Date.now());
   S = {cfg:{start, dbl, names, colors}, legs:[], darts:[]};
+  if (best) S.best = best;
   clearT(); save(); render(); $('nDlg').close();
 };
 
