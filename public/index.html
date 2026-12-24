@@ -357,8 +357,8 @@ function play(kind, at = 0) {
     if (kind === 'miss3') [392, 349, 311, 262].forEach((f, i) => tone(f, at + i * .16, .2, 'sawtooth', .09));
     if (kind === 'stuck') { tone(2000, at, .04, 'triangle', .18); tone(2600, at + .07, .05, 'triangle', .18); }
     if (kind === 'finish') { tone(196, at, .3, 'sine', .14); tone(196, at + .35, .3, 'sine', .14); }
-    // Heartbeat on match point: 60 per minute, 6 beats, a "lub" and a softer "dub"
-    if (kind === 'heart') for (let i = 0; i < 6; i++) { tone(75, at + i, .16, 'sine', .5, 45); tone(65, at + i + .2, .14, 'sine', .35, 40); }
+    // Heartbeat on match point: 60 per minute, 6 beats, a "lub" and a softer "dub"; pitched high enough for a phone speaker
+    if (kind === 'heart') for (let i = 0; i < 6; i++) { tone(190, at + i, .16, 'triangle', .5, 80); tone(160, at + i + .2, .14, 'triangle', .32, 70); }
   } catch {}
 }
 const SND = {win:'party', 180:'party', vol:'big', bull:'big', triple:'big'};
@@ -703,7 +703,7 @@ $('board').addEventListener('click', e => {
   const q = pt.matrixTransform(svg.getScreenCTM().inverse());
   addDart({m:+t.dataset.m, n:+t.dataset.n, x:+q.x.toFixed(1), y:+q.y.toFixed(1)});
 });
-const setSnd = on => { snd = on; if (!on) stopAudio();$('sndBtn').setAttribute('aria-pressed', on); $('sndBtn').setAttribute('aria-label', on ? 'Son activé, couper' : 'Son coupé, activer'); try { localStorage.setItem('darts-sound', on ? '1' : '0'); } catch {} };
+const setSnd = on => { snd = on; if (!on) stopAudio(); $('sndBtn').setAttribute('aria-pressed', on); $('sndBtn').setAttribute('aria-label', on ? 'Son activé, couper' : 'Son coupé, activer'); try { localStorage.setItem('darts-sound', on ? '1' : '0'); } catch {} };
 $('sndBtn').onclick = () => setSnd(!snd);
 $('missBtn').onclick = () => addDart({m:0, n:0});
 $('undoBtn').onclick = () => { clearT(); S.darts.pop(); save(); render(); };
