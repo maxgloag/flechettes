@@ -232,17 +232,17 @@ body{padding-bottom:calc(var(--pbh,150px) + max(22px,env(safe-area-inset-bottom,
 .pbar[data-c] .pr,.pbar[data-c] #pQuick,.pbar[data-c] .pwhy{display:none!important}
 .pgo{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#000a;color:#fff;font:800 clamp(24px,7vw,44px)/1.1 var(--cond);text-transform:uppercase;text-align:center;padding:24px;cursor:pointer}
 @media(orientation:landscape) and (max-height:500px){
-  body{padding-bottom:calc(6px + var(--pbh,80px))}
-  .game{--bs:calc(100dvh - 12px - var(--pbh,80px))}
-  .pbar{display:flex;flex-wrap:wrap;align-items:center}
-  #pDirs{flex:1 1 230px}
-  #pScn{display:flex!important;flex:3 1 500px}
+  body{padding-bottom:calc(6px + var(--pbh,100px))}
+  .game{--bs:calc(100dvh - 12px - var(--pbh,100px))}
+  .pbar{grid-template-columns:minmax(0,300px) minmax(0,1fr) auto 40px}
+  #pDirs{grid-column:1;grid-row:1}
+  .pwhy{grid-column:2;grid-row:1;align-self:center;padding-left:6px}
+  #pQuick{grid-column:3}
+  #pFold{grid-column:4}
+  #pScn{grid-column:1/-1;grid-row:2;display:flex!important}
   #pScn .key{flex:1 1 0}
-  #pPlantRow{flex:none}
+  #pPlantRow{grid-column:1/-1;grid-row:3}
   #pPlantRow .key{flex:none;padding:3px 18px}
-  #pFold{flex:none;width:40px}
-  .pwhy{flex:1 0 100%;order:9}
-  .pbar .pr{flex:1 1 0;grid-column:auto}
   .pbar .pr .key{font-size:13.5px}
 }
 </style>
@@ -1060,7 +1060,7 @@ const SITU = {
     {vis:MID, cur:[], go:[[2, 8]]},                                                              // 1: D8 in the middle of a leg
     {vis:MID, cur:[[2, 16], [2, 8]], go:[[2, 20]]},                                              // 2: third double of the visit
     {vis:[[140, 100, 100, 65], [100, 100, 100, 100]], cur:[[2, 8]], go:[[2, 20]]},               // 3: D20 leaves 40, the next dart can win, Léa on 101 can finish
-    {vis:[NO3, [100, 100, 100, 100]], cur:[], go:[[2, 25]]}                                                 // 4: first bull leaves the bull for the leg, Léa on 101 can finish
+    {vis:[NO3, [100, 100, 100, 100]], cur:[], go:[[2, 25]]}                                          // 4: first bull leaves the bull for the leg, Léa on 101 can finish
   ],
   triple: [
     {vis:MID, cur:[], go:[[3, 3]]},                                                              // 1: T3

@@ -37,7 +37,7 @@ const T={html:'text/html',js:'text/javascript',woff2:'font/woff2',png:'image/png
  if(scene==='win'&&!level){await p.waitForFunction(()=>__log.some(x=>x.k==='tense'),null,{timeout:9000});await p.waitForTimeout(2500);await p.click('#pPlant')}
  if(opt('tap')){const k={180:'s180',balle:'tense',tete:'lead',win:'win',double:'double',triple:'triple',expr:'expr'}[scene];await p.waitForFunction(k=>__log.some(x=>k.includes(x.k)),short?['double','triple','expr']:[k]);await p.waitForTimeout(+opt('tap'));await p.touchscreen.tap(W/2,H*.55)}
  await p.waitForTimeout(Math.max(500,secs*1000-(Date.now()-t)));
- const r=await p.evaluate(()=>({log:__log,frames:__fr.length,slow:__fr.filter(x=>x>34).length,worst:Math.round(Math.max(...__fr)),left:[...document.body.children].filter(e=>e.getAttribute('aria-hidden')==='true').length,darts:PROTO.state().darts.length}));
+ const r=await p.evaluate(()=>({log:__log,frames:__fr.length,slow:__fr.filter(x=>x>34).length,worst:Math.round(Math.max(...__fr)),left:[...document.body.children].filter(e=>e.getAttribute('aria-hidden')==='true').length,leftWho:[...document.body.children].filter(e=>e.getAttribute('aria-hidden')==='true').map(e=>e.tagName+'.'+e.className+'#'+e.id+' '+e.style.cssText.slice(0,60)),darts:PROTO.state().darts.length}));
  await c.close();await b.close();srv.close();
  const v=path.join(out,fs.readdirSync(out).find(f=>f.endsWith('.webm'))),mp=path.join(out,'scene.mp4');
  execFileSync('ffmpeg',['-v','error','-y','-i',v,'-c:v','libx264','-crf','16','-pix_fmt','yuv420p','-vf','crop=trunc(iw/2)*2:trunc(ih/2)*2',mp]);

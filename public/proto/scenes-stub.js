@@ -30,7 +30,7 @@ function place(cx, box, big) {
   else { const dx = c.x - p.x, dy = c.y - p.y, l = Math.hypot(dx, dy), off = h / 2 + 34 * cx.unit; x += (l > 1 ? dx / l : 0) * off; y += (l > 1 ? dy / l : -1) * off; }
   box.style.left = clamp(x, w / 2 + 6, cx.W - w / 2 - 6) + 'px'; box.style.top = clamp(y, a.y + h / 2, Math.max(a.y + h / 2, b.y - h / 2)) + 'px';
 }
-const pop = (cx, el) => { if (!cx.rm) cx.anim(el, [{transform: 'scale(1.28)'}, {transform: 'scale(1)'}], {duration: 150, easing: 'cubic-bezier(.2,1.4,.4,1)'}); };
+const pop = (cx, el) => { if (!cx.rm) cx.anim(el, [{transform: 'scale(1.12)'}, {transform: 'scale(1)'}], {duration: 150, easing: 'cubic-bezier(.2,1.4,.4,1)'}); };
 const fadeOut = (cx, box, len, ms) => cx.at(len - ms, () => cx.anim(box, [{opacity: 1}, {opacity: 0}], {duration: ms, fill: 'forwards'}));
 
 // double and triple: 20, 40 (, 60) at each strike, held, gone; the one line (cx.line), if any, under the last strike
