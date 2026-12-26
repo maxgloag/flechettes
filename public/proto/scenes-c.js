@@ -747,16 +747,21 @@ function linePlate(str, wMax, capH) {
 }
 const stackCells = (pl, cxm, top) => { const gp = pl.fs * .1; pl.cells.forEach(c => { c.x = cxm - c.w / 2; c.y = top + c.row * (c.h + gp); }); return pl; };
 
-function hitScene(cx) {
-  const L = cx.force.level, K = HL[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, nd = String(tot[n - 1]).length;
-  const ts = cx.strike(n, L, {at: K.at}), tEnd = len - K.out, vr = cx.variant ?? 0;
+// The screen as the double, triple and expr scenes use it: the zone opposite the segment (the other half of the board's half in portrait, the part right of the board in landscape)
+function zoneOf(cx) {
   const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10;
-  const P = cx.toScreen(cx.x, cx.y), Cb = cx.toScreen(0, 0), Eb = cx.toScreen(R.rim, 0), ru = Math.hypot(Eb.x - Cb.x, Eb.y - Cb.y);
-  // the zone opposite the segment: the other half of the screen (portrait), or the part right of the board (landscape)
+  const P = cx.toScreen(cx.x ?? 0, cx.y ?? 0), Cb = cx.toScreen(0, 0), Eb = cx.toScreen(R.rim, 0), ru = Math.hypot(Eb.x - Cb.x, Eb.y - Cb.y);
   let zone;
   if (land) { const bx = Cb.x + ru + 14; zone = Cb.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: Hh - 2 * M} : {x: M, y: M, w: Cb.x - ru - 14 - M, h: Hh - 2 * M}; }
   else { const up = P.y - 36 - M, down = Hh - M - (P.y + 36), low = P.y <= Cb.y + 8;   // opposite half of the board, unless it is much tighter
     zone = (low ? up > down * 1.6 : up * 1.6 >= down) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down}; }
+  return {W, H, Hh, land, M, P, Cb, ru, zone};
+}
+
+function hitScene(cx) {
+  const L = cx.force.level, K = HL[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, nd = String(tot[n - 1]).length;
+  const ts = cx.strike(n, L, {at: K.at}), tEnd = len - K.out, vr = cx.variant ?? 0;
+  const {W, H, Hh, land, M, P, Cb, ru, zone} = zoneOf(cx);
   const Wref = land ? zone.w : W;
   // ----- the number plate
   const pw = Math.min(K.share * Wref, L === 1 ? Math.max(80, ru * .6) : 1e9), pad = clamp(pw * .045, 4, 12);
@@ -909,5 +914,60 @@ function hitScene(cx) {
   cx.done(len);
 }
 
-PACKS.c = {name: 'Régie', s180, tense, win, lead, double: hitScene, triple: hitScene};
+
+// ---------- expr: the expression on plates, its gloss under it ----------
+// Everything is down by 400 ms: the name turns line by line (first line lands on the first note), the gloss lands on the second. Level 1..4 sets the size and, from 3, the colour.
+// "Bed and breakfast" and "Bag of nails" are winks: the second plate is served like a tray, the nails rattle in their bag. Never a failure.
+const EL = {1: {share: .62, cap: .15, amp: .06}, 2: {share: .78, cap: .19, amp: .08}, 3: {share: .90, cap: .25, amp: .10}, 4: {share: .96, cap: .32, amp: .12}};
+function exprScene(cx) {
+  const {name, sub, id} = cx.expr, level = clamp(Math.round(cx.expr.level) || 1, 1, 4), K = EL[level], m = !cx.rm, len = Kit.DUR.expr, pal = cx.pal(cx.who);
+  const {W, Hh, land, zone} = zoneOf(cx), Wref = land ? zone.w : W - 2 * 10, bw = K.share * Wref;
+  const ts = cx.strike(2, level, {at: 170, gap: 150}), tEnd = len - 150;
+  // the name on 1 to 3 plates: the most lines only when they make the text clearly bigger
+  const up = name.toUpperCase(), cap = Math.min(zone.h * K.cap * 2.2, Hh * .3);
+  let nm = plateText([up], {x: 0, y: 0, w: bw, h: cap});
+  for (const k of [2, 3]) { const sp = splitLines(up, k); if (sp.length === k) { const t = plateText(sp, {x: 0, y: 0, w: bw, h: cap * (k === 2 ? 1.7 : 2.3)}); if (t.fs > nm.fs * 1.25) nm = t; } }
+  const sb = linePlate(sub, Math.max(nm.tw * .98, bw * .6), nm.fs * .62), gap = Math.max(6, nm.fs * .1), bez = Math.max(4, nm.fs * .09);
+  const stH = nm.th + gap + sb.th, stW = Math.max(nm.tw, sb.tw), x0 = land ? zone.x + zone.w / 2 : W / 2, y0 = zone.y + (zone.h - stH) / 2;
+  const gp = nm.fs * .1; nm.cells.forEach(c => { c.x = x0 - c.w / 2; c.y = y0 + c.row * (c.h + gp); });
+  stackCells(sb, x0, y0 + nm.th + gap);
+  // timing: name lines land at ts[0], then every 100 ms; the gloss lands on ts[1]
+  const STEP = 56, last = nm.cells.length - 1;
+  nm.cells.forEach((c, i) => { const t0 = ts[0] - 3 * STEP + i * 100; c.seq = [' ', ...Array.from({length: 2}, (_, j) => [...c.ch].map((ch, k) => ch === ' ' || ch === '-' ? ch : LET[hash((i + 1) * 977 + j * 131 + k * 17 + 11) % 26]).join('')), c.ch]; c.t0 = t0; c.step = STEP; c.end = t0 + 3 * STEP; });
+  spinPlates(sb.cells, ts[1] - 150, {step: 50, gap: 0, seed: 5});
+  const land0 = nm.cells.map(c => c.end);
+  const solid = level >= 3, colName = solid ? {top: pal.c, bot: darker(pal.c, .2), ink: pal.i} : {top: '#1b2330', bot: '#131a23', ink: PAPER}, colSub = {top: '#10151d', bot: BEZ};
+  const bbox = {x: x0 - stW / 2 - bez - 8, y: y0 - bez - 8, w: stW + 2 * bez + 16, h: stH + 2 * bez + 16};
+  const wink = (c, i, t) => {   // per plate: [dx, dy, angle]
+    const age = t - land0[i]; if (!m || age < 0) return [0, 0, 0];
+    if (id === 'nails') { const e = Math.exp(-age / 200); return age < 700 ? [Math.sin(age * .09) * 4 * e, 0, Math.sin(age * .07) * .03 * e] : [0, 0, 0]; }
+    return [0, 0, 0];
+  };
+  const cv = cx.canvas((g, t) => {
+    g.save();
+    let sx = 1, sy = 1;
+    if (m) ts.forEach(x => { const age = t - x; if (age >= 0 && age < 160) { const k = 1 - eOut(age / 160); sy -= K.amp * k; sx += K.amp * .45 * k; } });
+    const gx = bbox.x + bbox.w / 2, gy = bbox.y + bbox.h / 2;
+    g.translate(gx, gy); g.scale(sx, sy); g.translate(-gx, -gy);
+    if (m && t > tEnd) { g.beginPath(); g.rect(bbox.x - 2, bbox.y - 2, bbox.w + 4, bbox.h + 4); g.clip(); g.translate(bbox.x, bbox.y); wipeClip(g, bbox.w, bbox.h, 1 - eIO(prog(t, tEnd, len))); g.translate(-bbox.x, -bbox.y); }
+    const tt = m ? t : 1e5;
+    nm.cells.forEach((c, i) => {
+      if (t < c.t0) return;
+      let [dx, dy, a] = wink(c, i, t);
+      if (id === 'bnb' && i === last && m) {   // the breakfast is served: it slides in from below on a tilt, overshoots, settles
+        const p = prog(t, c.t0, c.t0 + 330), e = 1 - (1 - p) ** 3 * Math.cos(p * 9); dy = (1 - e) * 46; a = (1 - e) * -.09;
+      }
+      g.save(); g.translate(c.x + c.w / 2 + dx, c.y + c.h / 2 + dy); g.rotate(a); g.translate(-(c.x + c.w / 2), -(c.y + c.h / 2));
+      g.beginPath(); rr(g, c.x - bez, c.y - bez, c.w + 2 * bez, c.h + 2 * bez, 7); g.fillStyle = solid ? BEZ : pal.c; g.fill(); g.strokeStyle = PAPER; g.lineWidth = 2; g.stroke();
+      drawFlap(g, c, cellAt(c, tt), colName); g.restore();
+    });
+    sb.cells.forEach(c => { if (t < c.t0) return; g.beginPath(); rr(g, c.x - bez * .7, c.y - bez * .7, c.w + bez * 1.4, c.h + bez * 1.4, 6); g.fillStyle = BEZ; g.fill(); g.strokeStyle = PAPER; g.lineWidth = 1.5; g.stroke(); drawFlap(g, c, cellAt(c, tt), colSub); });
+    g.restore();
+    if (m && t > tEnd) { g.save(); g.beginPath(); g.rect(bbox.x - 2, bbox.y - 2, bbox.w + 4, bbox.h + 4); g.clip(); g.translate(bbox.x, bbox.y); wipeBand(g, bbox.w, bbox.h, 1 - eIO(prog(t, tEnd, len)), pal.c); g.restore(); }
+  });
+  if (!m) cx.anim(cv.el, [{opacity: 0}, {opacity: 1, offset: .12}, {opacity: 1, offset: .86}, {opacity: 0}], {duration: len, fill: 'both'});
+  cx.done(len);
+}
+
+PACKS.c = {name: 'Régie', s180, tense, win, lead, double: hitScene, triple: hitScene, expr: exprScene};
 })();
