@@ -1,4 +1,4 @@
-// Prototype tests: the pure blocks of public/proto/index.html (MOMENTS and PROTO-SITU markers): force, expressions, win strength, the Mélange draw, the bar's situations
+// Prototype tests: the pure blocks of public/proto/index.html (MOMENTS and PROTO-SITU markers): force, expressions, win strength, which pack the Mélange style plays, the bar's situations
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 const html = readFileSync(new URL('../public/proto/index.html', import.meta.url), 'utf8');
 const cut = (x, y) => { const a = html.indexOf(x), b = html.indexOf(y); assert.ok(a > 0 && b > a, `markers ${x}`); return html.slice(a, b); };
 const pre = html.match(/const ORDER = .*;/)[0] + html.match(/const R = .*;/)[0];
-const api = new Function(`let S; ${pre}; ${cut('// MOMENTS:BEGIN', '// MOMENTS:END')}; ${cut('// PROTO-SITU:BEGIN', '// PROTO-SITU:END')}; return {replay, detect, force, winForce, mixNext, game, pos, SITU, EXPR, SEG};`)();
+const api = new Function(`let S; ${pre}; ${cut('// MOMENTS:BEGIN', '// MOMENTS:END')}; ${cut('// PROTO-SITU:BEGIN', '// PROTO-SITU:END')}; return {replay, detect, force, winForce, mixPack, game, pos, SITU, EXPR, SEG};`)();
 
 const NOW = 1_700_000_000_000;
 const dart = (m, n) => ({m, n});
@@ -107,14 +107,30 @@ test('win strength: an opponent one dart from the finish makes it fine, 100 and 
   assert.equal(api.winForce(solo).level, 1);
 });
 
-test('mixNext: shuffled, used up, never the same twice in a row, also across two shuffles', () => {
-  let seed = 1; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const st = {}, seen = [];
-  for (let i = 0; i < 300; i++) seen.push(api.mixNext(st, ['a', 'b', 'c'], r));
-  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1], `repeat at ${i}`);
-  for (let i = 0; i < 300; i += 3) assert.deepEqual(seen.slice(i, i + 3).sort(), ['a', 'b', 'c'], `deck at ${i}`);   // each deck of 3 holds every direction once
-  assert.equal(api.mixNext({}, ['x']), 'x');
-  assert.equal(api.mixNext({}, []), undefined);
+test('mixPack: each line of the table of the Mélange style', () => {
+  const m = (...a) => api.mixPack(...a, {});   // a fresh alternation each time
+  for (const k of ['double', 'triple']) { assert.equal(m(k, 1, null), 'a'); assert.equal(m(k, 2, null), 'a'); assert.equal(m(k, 4, null), 'c'); }
+  assert.equal(m('win', 1), 'a'); assert.equal(m('win', 2), 'c'); assert.equal(m('win', 3), 'm');   // 3 = C's flight, then A's explosion
+  for (const k of ['s180', 'tense', 'lead']) assert.equal(m(k), 'c');
+  // nicknames are engraved on the board (A), scores are read on plates (C): whichever scene carries them
+  for (const id of ['bnb', 'nails', 'bed3s', 'champagne', 'shanghai', 'hat', 'bed3']) for (const k of ['expr', 'double', 'triple']) assert.equal(m(k, 4, id), 'a', `${id} ${k}`);
+  for (const id of ['ton', 'baby']) for (const k of ['expr', 'double', 'triple']) assert.equal(m(k, 4, id), 'c', `${id} ${k}`);
+});
+
+test('mixPack: every expression of the situations list goes to the pack of its kind', () => {
+  const points = ['ton', 'baby'];
+  for (const sit of api.EXPR) {
+    const s = api.game({vis:sit.vis, cur:sit.cur}), d = api.pos(sit.go[0][0], sit.go[0][1]), r = api.detect(s, d, NOW);
+    if (!r.ev?.x) continue;   // the named segments (dtop...) are not expressions
+    assert.equal(api.mixPack(r.scene, r.force.level, r.ev.id, {}), points.includes(r.ev.id) ? 'c' : 'a', sit.id);
+  }
+});
+
+test('mixPack: force 3 alternates A, C, A, C, one alternation shared by double and triple', () => {
+  const st = {}, seen = ['double', 'triple', 'triple', 'double', 'double', 'triple'].map(k => api.mixPack(k, 3, null, st));
+  assert.deepEqual(seen, ['a', 'c', 'a', 'c', 'a', 'c']);
+  api.mixPack('double', 1, null, st); api.mixPack('triple', 4, null, st); api.mixPack('expr', 2, 'ton', st);   // other moments leave the alternation alone
+  assert.equal(api.mixPack('triple', 3, null, st), 'a');
 });
 
 // ---- Expressions: a case that triggers and a neighbour that does not, for each line of the tables
@@ -198,4 +214,16 @@ test('bar: every expression situation gives its expression and its scene', () =>
 });
 test('bar: the named-segment situations throw the segment they name', () => {
   for (const [id, key] of [['dtop', '2:20'], ['madhouse', '2:1'], ['basement', '2:3'], ['bullseye', '2:25'], ['devil', '3:6']]) { const g = api.EXPR.find(e => e.id === id).go[0]; assert.equal(`${g[0]}:${g[1]}`, key); assert.ok(api.SEG[key]); }
+});
+
+// ---- Kit.len: the one source of the length of a double, triple or expression scene
+test('Kit.len: lengths by force, with and without a line of text, and the expression', () => {
+  const win = {}, src = readFileSync(new URL('../public/proto/kit.js', import.meta.url), 'utf8');
+  new Function('window', 'addEventListener', src)(win, () => {});
+  const len = win.Kit.len;
+  assert.deepEqual([1, 2, 3, 4].map(l => len('double', l, false)), [900, 1300, 2000, 2800]);
+  assert.deepEqual([1, 2, 3, 4].map(l => len('triple', l, true)), [2000, 2300, 2800, 3400]);
+  assert.equal(len('expr', 1, true), 3000); assert.equal(len('expr', 4, false), 3000);
+  assert.equal(len('double', 9, true), 3400); assert.equal(len('double', 0, false), 900);   // out of range: clamped
+  assert.equal(win.Kit.DUR, undefined);
 });

@@ -220,8 +220,7 @@ body{padding-bottom:calc(var(--pbh,150px) + max(22px,env(safe-area-inset-bottom,
 #pScn{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))}
 #pScn .key{grid-column:span 4}
 #pScn .key:nth-child(-n+4){grid-column:span 3}
-.pbar .dl{display:none;flex:none;margin-right:4px;color:var(--pt)}
-@media(max-width:420px){.pbar .dl{display:inline}.pbar .pr .key{font-size:13px}}
+@media(max-width:420px){.pbar .pr .key{font-size:13px}}
 .pbar .key span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pDirs{grid-column:1;grid-row:1}
 #pQuick{grid-column:2;grid-row:1;min-height:40px;padding:2px 8px;font-size:11.5px;line-height:1.05;letter-spacing:.05em}
@@ -341,8 +340,8 @@ body{padding-bottom:calc(var(--pbh,150px) + max(22px,env(safe-area-inset-bottom,
 
 <script src="/proto/kit.js"></script>
 <script src="/proto/scenes-a.js"></script>
-<script src="/proto/scenes-b.js"></script>
 <script src="/proto/scenes-c.js"></script>
+<script src="/proto/scenes-m.js"></script>
 <script src="/proto/scenes-stub.js"></script>
 <script>
 {
@@ -381,7 +380,7 @@ function remember(nm) {
 let S, mult = 1, mode = 'board', fx = null, snd = true, AC = null, CH = null, bus = null;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Every animation length in one place (ms); the CSS ones are the --t-* variables in :root
-const T = {fly:400, wobble:420, shake:350, small:1550, big:2600, fallAt:1900, fallStep:150, fall:650};
+const T = {fly:400, wobble:420, shake:350, small:2200, big:3200, fallAt:1900, fallStep:150, fall:650};
 const pcol = i => PAL[(S.cfg.colors?.[i] ?? i) % PAL.length];
 const cv = p => `--c:${p.c};--ci:${p.i};--ct:${p.t}`;
 
@@ -427,11 +426,12 @@ function sting(text, kind, pal, at, sub, say) {
     if (sub) { const s = document.createElement('span'); s.className = 'sub'; s.textContent = sub; el.classList.add('two'); el.appendChild(s); }
     if (say) $('live').textContent = sub ? `${text}. ${sub}` : text;
     document.body.appendChild(el);
-    const dur = kind === 'big' ? T.big : T.small, from = kind === 'turn' ? '110%' : '-110%', to = kind === 'turn' ? '-110%' : '110%';
-    const a = el.animate(RM ? [{opacity:0}, {opacity:1, offset:.15}, {opacity:1, offset:.85}, {opacity:0}] : [
+    // the band holds longer (T.small / T.big) but slides in and out as before: 248 ms (small) or 416 ms (big), as offsets of the whole
+    const dur = kind === 'big' ? T.big : T.small, k = (kind === 'big' ? 416 : 248) / dur, from = kind === 'turn' ? '110%' : '-110%', to = kind === 'turn' ? '-110%' : '110%';
+    const a = el.animate(RM ? [{opacity:0}, {opacity:1, offset:k * .94}, {opacity:1, offset:1 - k * .94}, {opacity:0}] : [
       {transform:`translateX(${from}) skewX(-12deg)`},
-      {transform:'translateX(0) skewX(-12deg)', offset:.16, easing:'linear'},
-      {transform:`translateX(${kind === 'turn' ? '-' : ''}2%) skewX(-12deg)`, offset:.84},
+      {transform:'translateX(0) skewX(-12deg)', offset:k, easing:'linear'},
+      {transform:`translateX(${kind === 'turn' ? '-' : ''}2%) skewX(-12deg)`, offset:1 - k},
       {transform:`translateX(${to}) skewX(-12deg)`}
     ], {duration:dur, easing:'cubic-bezier(.2,.8,.25,1)', fill:'both'});
     a.onfinish = () => el.remove();
@@ -464,7 +464,7 @@ function runFx() {
   };
   // Double, triple and expression scenes start when the dart lands and block nothing (the next dart stops them); what follows waits for their length
   if (f.scene) {
-    const len = Kit.DUR[f.scene === 'expr' ? 'expr' : f.force.level];
+    const len = Kit.len(f.scene, f.force.level, !!lineOf(f));
     timers.push(setTimeout(() => startScene(f.scene, f), land));
     fall(land + len); after(land + len);
     return;
@@ -500,12 +500,14 @@ function variantFor(pack, key, level) {
   if (level > 2) return 0;
   const k = pack + ':' + key; return VAR[k] = 1 - (VAR[k] ?? 1);
 }
+// The one line of text of a double or triple: the expression first, then the name of the segment, then the reason at force 4 (also read by runFx for the length)
+const lineOf = f => { const xp = f.ev?.x ? f.ev : null, name = SEG[`${f.d.m}:${f.d.n}`]?.[0] ?? ''; return xp ? xp.t : name || (f.force?.level === 4 ? f.force.why : ''); };
 // The dart that triggers a double, triple or expr scene
 function hitInit(key, f, pack) {
   const d = f.d, xp = f.ev?.x ? f.ev : null, seg = SEG[`${d.m}:${d.n}`] ?? [], p = d.x != null ? d : segXY(d.m, d.n), lvl = f.force.level, why = f.force.why;
   const name = seg[0] ?? '', o = {
     m:d.m, n:d.n, x:p.x, y:p.y, force:{level:lvl, why}, name, sub:xp?.sub ?? seg[1] ?? '', variant:variantFor(pack, key, lvl),
-    line: xp ? xp.t : name || (lvl === 4 ? why : '')   // the one line of text of a double or triple: expression first, then the reason at force 4
+    line: lineOf(f), len: Kit.len(key, lvl, !!lineOf(f))
   };
   if (key !== 'expr') o.total = d.n === 25 ? [25, 50] : d.m === 3 ? [d.n, 2 * d.n, 3 * d.n] : [d.n, 2 * d.n];
   if (xp) o.expr = {id:xp.id, name:xp.t, sub:xp.sub, level:xp.lvl};
@@ -531,19 +533,18 @@ function sceneInit(key, f, pack) {
   if (HIT.has(key)) Object.assign(o, hitInit(key, f, pack));
   return o;
 }
-// Pack of a scene: the chosen direction's; "Mélange" draws one at the moment the scene plays (shuffled, never the same twice in a row for a type of scene).
+// Pack of a scene: the chosen direction's; "Mélange" is the one style, each moment has its scene (mixPack, in the tested block below).
 // A pack without the scene falls back to the plain scene of PACKS.stub.
 const MIX = {};
-const packWith = key => [...'abc'].filter(k => PACKS[k]?.[key]);
-const hasScene = key => dir === 'm' ? packWith(key).length > 0 : !!PACKS[dir]?.[key];
-function packFor(key) {
-  const k = dir === 'm' ? mixNext(MIX[key] ??= {}, packWith(key)) : dir;
+const hasScene = key => dir === 'm' ? ['a', 'c'].some(k => PACKS[k]?.[key]) : !!PACKS[dir]?.[key];
+function packFor(key, f) {
+  const k = dir !== 'm' ? dir : mixPack(key, key === 'win' ? winForce(S, replay()).level : f?.force?.level, f?.ev?.x ? f.ev.id : null, MIX);
   return PACKS[k]?.[key] ? [k, PACKS[k][key]] : ['stub', PACKS.stub?.[key]];
 }
 function startScene(key, f, cont) {
   stopScene();
   if (document.hidden) return;
-  const [pack, fn] = packFor(key);
+  const [pack, fn] = packFor(key, f);
   if (!fn) return;
   const init = sceneInit(key, f, pack);
   if (init.announce) $('live').textContent = init.announce;
@@ -662,15 +663,18 @@ function winForce(s, g = replay(s)) {
   const line = level === 3 && F < 100 ? `${down} points de retard rattrapés` : level === 2 && F < 60 ? `il restait ${g.rem[near[0]]} à ${nm[near[0]]}` : fin;
   return {level, line, call: F === 170 ? 'Big fish' : 'Game shot'};
 }
-// Mixed draw: a shuffled order, used up before the next one; never the same pick twice in a row, not even between two shuffles. st = {q, last}
-function mixNext(st, items, r = Math.random) {
-  if (!st.q?.length) {
-    const q = items.slice();
-    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-    if (q.length > 1 && q[0] === st.last) q.push(q.shift());
-    st.q = q;
+// Mélange, the one style: which pack plays a scene. 'a' = Cible (the board moves), 'c' = Régie (the broadcast), 'm' = the fused huge win (C's flight, then A's explosion).
+// Short moments (double, triple at forces 1 and 2) and nicknames: A. Big moments (force 4, win 2, 180, match point, lead) and scores (ton, baby ton): C.
+// Force 3: A and C in turn, one alternation shared by double and triple (st = {n3}, A first). An expression met on a double or triple goes by its own kind.
+// level = force (double, triple) or strength of the win (win); exprId = the expression the dart completes, else null.
+function mixPack(key, level, exprId, st = {}) {
+  if (key === 'win') return level >= 3 ? 'm' : level === 2 ? 'c' : 'a';
+  if (key === 'double' || key === 'triple' || key === 'expr') {
+    if (exprId) return /^(ton|baby)/.test(exprId) ? 'c' : 'a';
+    if (key === 'expr') return 'a';
+    return level >= 4 ? 'c' : level === 3 ? (st.n3 = (st.n3 ?? 0) + 1) % 2 ? 'a' : 'c' : 'a';
   }
-  return st.last = st.q.shift();
+  return 'c';
 }
 
 // What a dart triggers. s: state before the dart (d not in s.darts). Returns the moment (ev), whether a visit closed, the next-player band
@@ -1096,8 +1100,7 @@ const EXPR = [
   {id:'bigfish', vis:[[140, 100, 91], [60, 60, 60]], cur:[[3, 20], [3, 20]], go:[[2, 25]]}   // win by 170
 ].map(e => ({vis:BX, ...e}));
 // PROTO-SITU:END
-let dir = 'a', pt = [], quick = false;
-PACKS.m = {name:'Mélange'};   // not a pack: each scene resolves its own at the moment it plays (packFor)
+let dir = 'm', pt = [], quick = false;
 const stopPt = () => { pt.forEach(clearTimeout); pt = []; };
 // A segment named in the usual way: T20, D3, S5, Bull, 25
 const parseSeg = t => { const m = String(t).trim().match(/^([sdt])(\d{1,2})$|^(bull|b|bullseye)$|^25$/i); if (!m) return null; return m[3] ? [2, 25] : m[1] ? [{s:1, d:2, t:3}[m[1].toLowerCase()], +m[2]] : [1, 25]; };
@@ -1111,7 +1114,7 @@ function situation(id, o) {
   idx[id] = i; return L[i];
 }
 function play(d, id, o = {}) {
-  d = String(d).toLowerCase(); if (!/^[abcm]$/.test(d)) return;
+  d = String(d).toLowerCase(); if (!/^[acm]$/.test(d)) return;
   const c = situation(id, o); if (!c) return;
   $('pGo')?.remove(); setDir(d); clearT(); stopPt(); fx = null; forced = {variant:o.variant ?? null}; $('pWhy').textContent = '';
   S = game({legs:c.legs, vis:c.vis, cur:quick ? [] : c.cur}); render();
@@ -1132,8 +1135,8 @@ function paintScn(id, expr) {
   b.lastChild.textContent = id === 'expr' ? `Expr. ${i + 1}/${L.length}` : `${base} ${i + 1}/${L.length}`;
 }
 function paintDirs() {
-  $('pDirs').innerHTML = [...'abcm'].map(k => `<button class="key" type="button" data-d="${k}" aria-pressed="${k === dir}">${k === 'm' ? '' : `<b class="dl">${k.toUpperCase()}</b>`}<span></span></button>`).join('');
-  $('pDirs').querySelectorAll('button').forEach(b => { const nm = PACKS[b.dataset.d]?.name ?? b.dataset.d.toUpperCase(); b.lastChild.textContent = nm; b.title = nm; b.setAttribute('aria-label', `Direction ${b.dataset.d.toUpperCase()} : ${nm}`); });
+  $('pDirs').innerHTML = [...'mac'].map(k => `<button class="key" type="button" data-d="${k}" aria-pressed="${k === dir}"><span></span></button>`).join('');
+  $('pDirs').querySelectorAll('button').forEach(b => { const nm = PACKS[b.dataset.d].name; b.lastChild.textContent = nm; b.title = nm; b.setAttribute('aria-label', `Style : ${nm}`); });
 }
 function setDir(d) { dir = d; if (!location.hash.toLowerCase().startsWith('#' + d)) history.replaceState(null, '', '#' + d); paintDirs(); }
 function syncBar() {
@@ -1158,8 +1161,8 @@ function buildBar() {
   };
   new ResizeObserver(() => document.documentElement.style.setProperty('--pbh', ($('pbar').hasAttribute('data-c') ? 0 : $('pbar').offsetHeight) + 'px')).observe($('pbar'));
 }
-// #b opens with direction B; #b/180 also asks for one touch (the browser needs it for sound), then plays the scene; #m/triple/3 = level 3, #a/expr/champagne = that expression
-const fromHash = () => { const m = location.hash.match(/^#([abcm])(?:\/(180|balle|tete|double|triple|expr|win)(?:\/([\w-]+))?)?$/i); return m && [m[1].toLowerCase(), m[2]?.toLowerCase(), m[3]]; };
+// #m (or #b) opens with Mélange, #a Cible, #c Régie; #m/180 also asks for one touch (the browser needs it for sound), then plays the scene; #m/triple/3 = level 3, #a/expr/champagne = that expression
+const fromHash = () => { const m = location.hash.match(/^#([abcm])(?:\/(180|balle|tete|double|triple|expr|win)(?:\/([\w-]+))?)?$/i); return m && [m[1].toLowerCase().replace('b', 'm'), m[2]?.toLowerCase(), m[3]]; };
 function applyHash(wait) {
   const h = fromHash(); if (!h) return;
   setDir(h[0]); if (!h[1]) return;
@@ -1167,7 +1170,7 @@ function applyHash(wait) {
   if (!wait) return play(h[0], h[1], o);
   const go = document.createElement('div');
   go.id = 'pGo'; go.className = 'pgo'; go.setAttribute('role', 'button'); go.tabIndex = 0;
-  go.textContent = `Touchez pour lancer : ${h[0] === 'm' ? 'Mélange' : h[0].toUpperCase()} · ${SCENES.find(s => s[0] === h[1])[1]}`;
+  go.textContent = `Touchez pour lancer : ${PACKS[h[0]].name} · ${SCENES.find(s => s[0] === h[1])[1]}`;
   go.onclick = () => play(h[0], h[1], o); document.body.appendChild(go);
 }
 addEventListener('hashchange', () => applyHash(false));
