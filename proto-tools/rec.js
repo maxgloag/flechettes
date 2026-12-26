@@ -1,9 +1,11 @@
-// Throwaway, removed with public/proto before merge. Records one prototype scene in headless WebKit (iPhone engine), sound off, and builds contact sheets.
+// Throwaway, removed with public/proto before merge. Records one prototype scene in headless Chromium, sound off, and builds contact sheets.
+// --engine webkit = iPhone engine, for a few final checks only, one at a time: repeated WebKit recordings are suspected of crashing WindowServer (2026-12-24, 2026-12-26).
 // node rec.js --dir a --scene 180|balle|tete|win [--size 390x844] [--quick] [--rm] [--tap ms] [--secs n] [--step ms] [--from ms] [--to ms] [--names Tom,Léa (up to 4: the scene then gets 3 or 4 players; the page's rows stay at 2)] [--solo (with --names Tom: one player)] [--sub 'old=>new' (replace a string in the scenes-*.js files as served: throwaway tests)] [--who n (180 only: the player who makes it, to test the colours)] [--out name] [--shots folder, default: next to the clone]
 // "win" = balle, then the winning dart is planted 2.5 s after match point starts. The green clock = ms since the current scene started.
 const fs=require('fs'),path=require('path'),http=require('http'),{execFileSync}=require('child_process');
-const {webkit}=require(path.join(process.env.HOME,'.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
+const pw=require(path.join(process.env.HOME,'.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
 const a=process.argv.slice(2),opt=(k,d)=>{const i=a.indexOf('--'+k);return i<0?d:(a[i+1]===undefined||a[i+1].startsWith('--')?true:a[i+1])};
+const engine=opt('engine','chromium');if(!['chromium','webkit'].includes(engine)){console.error('KO --engine chromium|webkit');process.exit(1)}
 const dir=opt('dir','a'),scene=String(opt('scene','180')),[W,H]=opt('size','390x844').split('x').map(Number),step=+opt('step',200);
 const secs=+opt('secs',{180:9,balle:9,tete:7,win:12}[scene]),root=path.join(__dirname,'../public');
 const name=opt('out',`${dir}-${scene}-${W}x${H}${opt('quick')?'-quick':''}${opt('rm')?'-rm':''}${opt('tap')?'-tap':''}`),out=path.join(path.resolve(String(opt('shots',path.join(__dirname,'../../shots')))),name);
@@ -13,7 +15,7 @@ const T={html:'text/html',js:'text/javascript',woff2:'font/woff2',png:'image/png
  const srv=http.createServer((q,r)=>{let p=path.normalize(decodeURIComponent(q.url.split(/[?#]/)[0]));if(p.endsWith('/'))p+='index.html';const f=path.join(root,p);
   if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'text/plain','cache-control':'no-store'});let body=fs.readFileSync(f);if(opt('sub')&&/scenes-[abc]\.js$/.test(f)){const [x,y]=String(opt('sub')).split('=>');body=Buffer.from(body.toString().split(x).join(y))}r.end(body)}).listen(0,'127.0.0.1');
  await new Promise(r=>srv.on('listening',r));
- const b=await webkit.launch(),c=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:opt('rm')?'reduce':'no-preference',recordVideo:{dir:out,size:{width:W,height:H}}});
+ const b=await pw[engine].launch(),c=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:opt('rm')?'reduce':'no-preference',recordVideo:{dir:out,size:{width:W,height:H}}});
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push('pageerror '+e.message));p.on('console',m=>m.type()==='error'&&!/404/.test(m.text())&&errs.push(m.text()));
  await p.goto(`http://127.0.0.1:${srv.address().port}/proto/#${dir}`);await p.evaluate(()=>document.fonts.ready);
  const info=await p.evaluate(({quick,names,solo,who})=>{
