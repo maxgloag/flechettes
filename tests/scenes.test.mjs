@@ -1,12 +1,16 @@
-// Prototype tests: the pure blocks of public/proto/index.html (MOMENTS and PROTO-SITU markers): force, expressions, win strength, which pack the Mélange style plays, the bar's situations
+// Scene tests: the pure block of public/index.html (MOMENTS markers) and the files of the scenes: force, expressions, win strength, which pack the Mélange style plays,
+// prepared situations (tests/helpers/situations.mjs), and the version shared by the page, sw.js and the scene files
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {situations} from './helpers/situations.mjs';
 
-const html = readFileSync(new URL('../public/proto/index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const cut = (x, y) => { const a = html.indexOf(x), b = html.indexOf(y); assert.ok(a > 0 && b > a, `markers ${x}`); return html.slice(a, b); };
 const pre = html.match(/const ORDER = .*;/)[0] + html.match(/const R = .*;/)[0];
-const api = new Function(`let S; ${pre}; ${cut('// MOMENTS:BEGIN', '// MOMENTS:END')}; ${cut('// PROTO-SITU:BEGIN', '// PROTO-SITU:END')}; return {replay, detect, force, winForce, mixPack, game, pos, SITU, EXPR, SEG};`)();
+const base = new Function(`let S; ${pre}; ${cut('// MOMENTS:BEGIN', '// MOMENTS:END')}; return {replay, detect, force, winForce, mixPack, SEG, ORDER, ALL, val};`)();
+const api = {...base, ...situations(base)};
 
 const NOW = 1_700_000_000_000;
 const dart = (m, n) => ({m, n});
@@ -191,19 +195,19 @@ test('priority: bust, win, 180, Shanghai, hat trick, three in a bed, champagne, 
   assert.equal(visit([M, M, M]).ev.id, 'miss3');
 });
 
-// ---- The bar's situations are played by the engine: their forces are the ones announced
+// ---- The prepared situations are played by the engine: their forces are the ones announced
 const play = sit => { const s = api.game({legs:sit.legs, vis:sit.vis, cur:sit.cur ?? []}); const d = api.pos(...sit.go[0]); return {r:api.detect(s, d, NOW), s, d}; };
-test('bar: "Double" and "Triple" walk through forces 1, 2, 3, 4 with a true reason', () => {
+test('situations: double and triple walk through forces 1, 2, 3, 4 with a true reason', () => {
   for (const k of ['double', 'triple']) {
     assert.equal(api.SITU[k].length, 4);
     api.SITU[k].forEach((sit, i) => { const {r} = play(sit); assert.equal(r.scene, k, `${k} ${i + 1}`); assert.equal(r.force.level, i + 1, `${k} ${i + 1}: ${r.force.why}`); });
   }
   assert.equal(play(api.SITU.double[2]).r.force.why, 'pour la manche'); assert.equal(play(api.SITU.double[3]).r.force.why, 'pour la manche'); assert.equal(play(api.SITU.triple[2]).r.force.why, '2e triple');
 });
-test('bar: "Victoire" walks through strengths 1, 2, 3', () => {
+test('situations: win walks through strengths 1, 2, 3', () => {
   api.SITU.win.forEach((sit, i) => { const {r, s, d} = play(sit); assert.equal(r.won, true); s.darts.push(d); assert.equal(api.winForce(s).level, i + 1, api.winForce(s).line); });
 });
-test('bar: every expression situation gives its expression and its scene', () => {
+test('situations: every expression situation gives its expression and its scene', () => {
   const want = {shanghai:['shanghai', 'triple'], 'shanghai-s':['shanghai', 'expr'], hat:['hat', 'double'], bed3:['bed3', 'double'], champagne:['champagne', 'expr'], ton:['ton', 'expr'], baby:['baby', 'expr'],
     bnb:['bnb', 'expr'], nails:['nails', 'expr'], bed3s:['bed3s', 'expr'], dtop:['double', 'double'], madhouse:['double', 'double'], basement:['double', 'double'], bullseye:['bull', 'double'], devil:['triple', 'triple'], bigfish:['win', null]};
   assert.equal(api.EXPR.length, Object.keys(want).length);
@@ -212,13 +216,13 @@ test('bar: every expression situation gives its expression and its scene', () =>
     if (r.won) { s.darts.push(d); assert.equal(api.winForce(s).call, 'Big fish'); }
   }
 });
-test('bar: the named-segment situations throw the segment they name', () => {
+test('situations: the named-segment situations throw the segment they name', () => {
   for (const [id, key] of [['dtop', '2:20'], ['madhouse', '2:1'], ['basement', '2:3'], ['bullseye', '2:25'], ['devil', '3:6']]) { const g = api.EXPR.find(e => e.id === id).go[0]; assert.equal(`${g[0]}:${g[1]}`, key); assert.ok(api.SEG[key]); }
 });
 
 // ---- Kit.len: the one source of the length of a double, triple or expression scene
 test('Kit.len: lengths by force, with and without a line of text, and the expression', () => {
-  const win = {}, src = readFileSync(new URL('../public/proto/kit.js', import.meta.url), 'utf8');
+  const win = {}, src = readFileSync(new URL('../public/scenes/kit.js', import.meta.url), 'utf8');
   new Function('window', 'addEventListener', src)(win, () => {});
   const len = win.Kit.len;
   assert.deepEqual([1, 2, 3, 4].map(l => len('double', l, false)), [900, 1300, 2000, 2800]);
@@ -226,4 +230,34 @@ test('Kit.len: lengths by force, with and without a line of text, and the expres
   assert.equal(len('expr', 1, true), 3000); assert.equal(len('expr', 4, false), 3000);
   assert.equal(len('double', 9, true), 3400); assert.equal(len('double', 0, false), 900);   // out of range: clamped
   assert.equal(win.Kit.DUR, undefined);
+});
+
+test('situations: the 180, the match point and the lead are what they say', () => {
+  const run = sit => { const s = api.game({legs:sit.legs, vis:sit.vis, cur:sit.cur ?? []}); return api.detect(s, api.pos(...sit.go[0]), NOW); };
+  assert.equal(run(api.SCN[180]).ev.id, '180');
+  assert.equal(run(api.SCN.balle).tense, true);
+  assert.equal(run(api.SCN.tete).ev.id, 'lead');
+});
+
+// ---- One version for the page, the service worker and the scene files (a page read from the network, the scenes from the cache)
+const SCENE_FILES = ['kit', 'cible', 'regie', 'melange'];
+test('scenes: the page and sw.js carry the version of the content of the four scene files', () => {
+  const want = createHash('sha256').update(Buffer.concat(SCENE_FILES.map(n => readFileSync(new URL(`../public/scenes/${n}.js`, import.meta.url))))).digest('hex').slice(0, 10);
+  const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const hint = `expected ?v=${want} (sha256 of kit, cible, regie, melange put end to end, first 10 characters): set it in public/index.html and public/sw.js and change CACHE`;
+  for (const n of SCENE_FILES) {
+    const tag = html.match(new RegExp(`<script defer src="/scenes/${n}\\.js\\?v=([0-9a-f]+)"></script>`));
+    assert.ok(tag, `public/index.html loads /scenes/${n}.js with defer and ?v=`);
+    assert.equal(tag[1], want, `public/index.html, ${n}.js: ${hint}`);
+    const m = sw.match(new RegExp(`"/scenes/${n}\\.js\\?v=([0-9a-f]+)"`));
+    assert.ok(m, `public/sw.js lists /scenes/${n}.js?v= in FILES`);
+    assert.equal(m[1], want, `public/sw.js, ${n}.js: ${hint}`);
+  }
+  assert.equal([...html.matchAll(/<script defer src=/g)].length, 4, 'no other deferred script in the page');
+});
+test('scenes: the page reads Kit and PACKS when it plays, never at load', () => {
+  const script = html.slice(html.indexOf('<script>\n{'));
+  // top-level statements of the page's script start at column 0: none may touch the deferred globals
+  const bad = script.split('\n').filter(l => /^\S/.test(l) && !l.startsWith('//') && /\b(Kit|PACKS)\b/.test(l));
+  assert.deepEqual(bad, []);
 });

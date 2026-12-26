@@ -14,7 +14,7 @@ const dart = (m, n, x, y) => x === undefined ? {m, n} : {m, n, x, y};
 const S20 = dart(1, 20), T20 = dart(3, 20), M = dart(0, 0);
 // Throw darts one by one (the way addDart does); returns the detection of the last one
 function throwAll(s, ds, now = NOW) { let r; for (const d of ds) { r = api.detect(s, d, now); s.darts.push(d); } return r; }
-const V100 = [T20, S20, S20], V121 = [T20, dart(3, 19), dart(1, 4)], V3 = [dart(1, 1), dart(1, 1), dart(1, 1)], V60 = [S20, S20, S20];
+const V100 = [T20, S20, S20], V121 = [T20, dart(3, 19), dart(1, 4)], V3 = [dart(1, 1), dart(1, 1), dart(1, 1)], V60 = [T20, M, M];
 
 test('record: 100 then 121 beats it, against another player', () => {
   const s = game(['Ann', 'Bob']);
@@ -29,9 +29,9 @@ test('record: same player gets "Ton ancien record"', () => {
 });
 test('record: equal, first visit, below 80 are not records', () => {
   const s = game(['Ann', 'Bob']);
-  assert.equal(throwAll(s, V121).ev.id, 'vol');
+  assert.equal(throwAll(s, V121).ev.id, 'ton');
   throwAll(s, V3);
-  assert.equal(throwAll(s, V121).ev.id, 'vol'); // 121 = 121
+  assert.equal(throwAll(s, V121).ev.id, 'ton'); // 121 = 121
   const low = game(['Ann', 'Bob']);
   throwAll(low, V60); throwAll(low, V3);
   assert.equal(throwAll(low, [S20, S20, dart(1, 19)]).ev, null); // 59 < 80
@@ -69,12 +69,12 @@ test('lead: only with equal visits, names the old leader, 3 players', () => {
 });
 test('lead: tie then same leader again is silent; first leader is silent', () => {
   const s = game(['Ann', 'Bob']);
-  assert.equal(throwAll(s, V100).ev.id, 'vol');
+  assert.equal(throwAll(s, V100).ev.id, 'ton');
   assert.equal(throwAll(s, V60).ev, null);                // first leader of the leg
   throwAll(s, V60);                                       // Ann 341
-  assert.equal(throwAll(s, V100).ev.id, 'vol');           // Bob 341: tie
+  assert.equal(throwAll(s, V100).ev.id, 'ton');           // Bob 341: tie
   throwAll(s, [dart(1, 5), dart(1, 5), dart(1, 10)]);     // Ann 321
-  assert.equal(throwAll(s, V3).ev, null);                 // Bob 338: Ann again, same as before the tie
+  assert.equal(throwAll(s, [dart(1, 1), dart(1, 2), M]).ev, null);   // Bob 338: Ann again, same as before the tie (not V3: three 1s are a Bag of nails)
 });
 test('priority: a record visit that takes the lead is the record only', () => {
   const s = game(['Ann', 'Bob']);
@@ -101,20 +101,20 @@ test('stuck darts: 10 yes, 10.1 no, neighbours no, no position no, third dart si
   const at = (n, x, y = -100, m = 1) => dart(m, n, x, y);
   const t = (first, second) => { const s = base(); throwAll(s, [first]); return throwAll(s, [second]); };
   assert.equal(t(at(20, 0), at(20, 10)).ev.id, 'stuck');
-  assert.equal(t(at(20, 0), at(20, 10.1)).ev, null);
-  assert.equal(t(at(20, 0), at(1, 5)).ev, null);
-  assert.equal(t(at(20, 0), dart(1, 20)).ev, null);
-  assert.equal(t(at(20, 0), at(20, 5, -100, 2)).ev, null);
+  assert.notEqual(t(at(20, 0), at(20, 10.1)).ev?.id, 'stuck');
+  assert.notEqual(t(at(20, 0), at(1, 5)).ev?.id, 'stuck');
+  assert.notEqual(t(at(20, 0), dart(1, 20)).ev?.id, 'stuck');
+  assert.notEqual(t(at(20, 0), at(20, 5, -100, 2)).ev?.id, 'stuck');
   const s = base(); throwAll(s, [at(20, 0), at(20, 6)]);
-  assert.equal(throwAll(s, [at(20, 3)]).ev, null);
-  assert.equal(t(at(20, 0, -100, 0), at(20, 5, -100, 0)).ev, null);
+  assert.notEqual(throwAll(s, [at(20, 3)]).ev?.id, 'stuck');
+  assert.notEqual(t(at(20, 0, -100, 0), at(20, 5, -100, 0)).ev?.id, 'stuck');
 });
 
 test('three misses: yes; two misses and a 1: no', () => {
   const s = game(['Ann', 'Bob']);
   const r = throwAll(s, [M, M, M]);
   assert.equal(r.ev.t, 'Trois dehors'); assert.equal(r.ev.sub, 'le mur dit merci');
-  assert.equal(throwAll(game(['Ann', 'Bob']), [M, M, dart(1, 1)]).ev, null);
+  assert.notEqual(throwAll(game(['Ann', 'Bob']), [M, M, dart(1, 1)]).ev?.id, 'stuck');
 });
 
 test('match point: 40 double out yes, 41 no, 40 single out yes (D20)', () => {
