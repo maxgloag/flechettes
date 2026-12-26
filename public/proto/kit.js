@@ -1,6 +1,32 @@
 // Throwaway kit for the prototype scenes (public/proto only). Packs live in scenes-*.js:
-//   PACKS.a = {name, s180, tense, win, lead}; each scene is (cx) => void, and cx.stop() cancels everything it made.
+//   PACKS.a = {name, s180, tense, win, lead, double, triple, expr}; each scene is (cx) => void, and cx.stop() cancels everything it made.
 // All times are in ms. Scene time 0 = the moment the dart lands. Nothing here touches the game state.
+//
+// SCENE CONTRACT. Every scene gets the common cx below; the extra fields depend on the scene.
+//   key, pack         scene key ('s180'...), letter of the pack that plays it ('a' | 'b' | 'c' | 'stub')
+//   names, who, pal(i) player names, index of the player concerned, pal(i) = {c solid, i ink on it, t tint}
+//   toScreen(x, y)    board units (1 = 1 mm, centre 0,0, y down) to screen px;   unit = px per board unit;   svg, hits, rows, darts, scores, sum, rm (reduced motion)
+//   W, H, layer, summit, canvas, anim, at, wait, style, cls, add, svgEl, text, on, done, stop, snd, vibrate: see below
+//   strike(times, level, {at, gap})   (not `hits`: cx.hits is the board's group of darts) the shared sound + vibration of a double (2) or triple (3): `times` short rising notes, one per strike, louder and longer with
+//                     level 1..4; never longer than 400 ms a note. `at` = scene time of the first strike, `gap` = ms between strikes (default Kit.GAP[level]).
+//                     Returns the strike times [at, at + gap, ...]: draw the strikes on that clock so all directions sound the same.
+//   Kit.DUR           scene lengths: {1: 650, 2: 950, 3: 1400, 4: 1900, expr: 1200}. A double/triple/expr scene calls cx.done(Kit.DUR[...]); the page schedules
+//                     "À Léa" and the match-point scene after that length.
+// 'double' and 'triple' (the bull plays 'double'), 'expr', all short, never blocking (pointer-events:none, the next dart stops them):
+//   m, n              segment touched (m 1 single, 2 double, 3 triple; n 1..20 or 25; the bull is m 2, n 25)
+//   x, y              board units: where the dart landed, or the centre of the segment when the dart was noted on the pad
+//   total             the successive numbers of the strikes: [20, 40] double, [20, 40, 60] triple, [25, 50] bull (absent in 'expr')
+//   force {level, why}   level 1..4 (see index.html: force()); why = the strongest reason, short and true ("2e triple", "pour la manche"); '' in 'expr'
+//   name, sub         name of a named segment ("Double top", "Madhouse", "Bullseye", "The Devil", "Basement") and its gloss, else ''; sub is also the gloss of expr
+//   line              THE one line of text of a double or triple, decided by the page: the expression, else the name, else `why` (force 4 only), else ''. Draw this, nothing else
+//   expr              {id, name, sub, level} when the visit completes an expression of the game ("Shanghai", "Hat trick", "Champagne breakfast", "Ton 40"...), else absent.
+//                     For Shanghai, hat trick and three in a bed ending on a double, triple or bull, the double/triple scene plays at force 4 with line = the expression;
+//                     a Shanghai ending on a single plays 'expr' at level 4. In 'expr': name big, sub below, level = how much it deserves (1..4)
+//   variant           0 | 1, alternated per direction and scene (never twice in a row): sense of arrival, angle, exit gesture. Used at forces 1 and 2, always 0 above
+// 's180': sub = 'Maximum' (write it under the number).
+// 'win': force {level 1..3, line}, level 1 simple, 2 fine (finish of 60+, or an opponent could finish), 3 huge (finish of 100+, or 100 points down at some point);
+//        line = a true line under "gagne la manche" ("finition de 84", "il restait 12 à Léa"); call = 'Game shot' | 'Big fish' (a 170 finish), above "gagne la manche".
+// The scene only draws: the page announces (aria-live), shows the reason in the bar, and replaces the old bands.
 (() => {
 const NS = 'http://www.w3.org/2000/svg';
 const PACKS = window.PACKS = {};
@@ -9,6 +35,8 @@ const Kit = window.Kit = {
   ac() { try { return AC ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
 };
 let AC = null, WHITE = null, IR = null;
+Kit.DUR = {1:650, 2:950, 3:1400, 4:1900, expr:1200};
+Kit.GAP = {1:110, 2:150, 3:210, 4:280};   // ms between two strikes of a double or triple, by level
 const MAX = 400;   // owner's rule: sounds are short (impact, click, whoosh): tone and noise never last more than 400 ms, no beds, no crowd, no heartbeat
 const rnd = (a, b) => a + Math.random() * (b - a);
 const guard = fn => { try { return fn(); } catch (e) { console.error(e); } };
@@ -154,6 +182,19 @@ Kit.run = (fn, init, onDone) => {
     vibrate(pattern) {
       if (!live || cx.rm || document.hidden || !navigator.vibrate) return false;
       const ok = navigator.vibrate(pattern); if (ok && !buzz) { buzz = true; undo.push(() => navigator.vibrate(0)); } return ok;
+    },
+    // Shared hit sound and buzz of the double and triple scenes (see the contract above). Level 1..4: louder, longer, a higher key; the first strike has a low thump.
+    strike(times, level = 1, o = {}) {
+      const L = Math.min(4, Math.max(1, Math.round(level) || 1)), gap = o.gap ?? Kit.GAP[L], at = o.at ?? 0, ts = Array.from({length: times}, (_, k) => at + k * gap);
+      const base = [330, 392, 466, 554][L - 1], ratio = times < 3 ? [1, 1.5] : [1, 1.26, 1.5];
+      ts.forEach((t, k) => {
+        cx.snd.tone({at: t, f: base * ratio[Math.min(k, ratio.length - 1)], type: 'triangle', vol: .09 + .04 * L, dur: 90 + 40 * L, decay: 90 + 40 * L});
+        cx.snd.noise({at: t, f: 2400, q: 1.2, vol: .05 + .025 * L, dur: 28});
+        if (!k) cx.snd.tone({at: t, f: 150, to: 55, vol: .16 + .07 * L, dur: 120});
+      });
+      const v = [14, 18, 24, 32][L - 1], pattern = ts.flatMap((_, k) => k ? [gap - v, v] : [v]);
+      at > 0 ? cx.at(at, () => cx.vibrate(pattern)) : cx.vibrate(pattern);
+      return ts;
     },
     anim(el, kf, o) { if (!live || !el) return null; const a = el.animate(kf, o); undo.push(() => a.cancel()); return a; },
     // Event listener removed with the scene (a resting canvas listens to scroll / resize to redraw once)

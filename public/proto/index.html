@@ -212,30 +212,38 @@ button.row{border:0;padding:0;width:100%;text-align:left}
 </style>
 <style>
 /* PROTO throwaway bar: pinned bottom, never over the board or the keys (the page gets the bar's height as bottom margin) */
-body{padding-bottom:calc(var(--pbh,112px) + max(22px,env(safe-area-inset-bottom,0px)))}
-.pbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:3px solid var(--line);padding:6px max(10px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:6px}
+body{padding-bottom:calc(var(--pbh,150px) + max(22px,env(safe-area-inset-bottom,0px)))}
+.pbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:3px solid var(--line);padding:5px max(10px,env(safe-area-inset-right,0px)) max(5px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:5px}
 .pbar .key[aria-pressed=true]{background:#3a4961}
-.pbar .pr{display:flex;gap:6px;grid-column:1/-1}
-.pbar .pr .key{flex:1 1 0;min-height:44px;padding:4px 8px;overflow:hidden;font-size:15px;letter-spacing:.04em}
-#pScn .key{flex-basis:auto}
-.pbar .dl{display:none;flex:none;margin-right:5px;color:var(--pt)}
-@media(max-width:420px){.pbar .dl{display:inline}}
+.pbar .pr{display:flex;gap:5px;grid-column:1/-1}
+.pbar .pr .key{flex:1 1 0;min-height:40px;padding:3px 4px;overflow:hidden;font-size:14px;letter-spacing:.03em}
+#pScn{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))}
+#pScn .key{grid-column:span 4}
+#pScn .key:nth-child(-n+4){grid-column:span 3}
+.pbar .dl{display:none;flex:none;margin-right:4px;color:var(--pt)}
+@media(max-width:420px){.pbar .dl{display:inline}.pbar .pr .key{font-size:13px}}
 .pbar .key span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pDirs{grid-column:1;grid-row:1}
-#pQuick{grid-column:2;grid-row:1;min-height:44px;padding:2px 10px;font-size:12px;line-height:1.05;letter-spacing:.06em}
-#pFold{grid-column:3;grid-row:1;min-height:44px;padding:0;clip-path:none}
-.pbar[data-c]{display:flex;left:auto;padding:6px;border-left:3px solid var(--line);border-top-left-radius:0}
-.pbar[data-c] .pr,.pbar[data-c] #pQuick{display:none}
+#pQuick{grid-column:2;grid-row:1;min-height:40px;padding:2px 8px;font-size:11.5px;line-height:1.05;letter-spacing:.05em}
+#pFold{grid-column:3;grid-row:1;min-height:40px;padding:0;clip-path:none}
+.pwhy{grid-column:1/-1;margin:0;font:600 12.5px/16px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.pwhy b{color:var(--paper);font-weight:700}
+.pbar[data-c]{display:flex;left:auto;padding:5px;border-left:3px solid var(--line);border-top-left-radius:0}
+.pbar[data-c] .pr,.pbar[data-c] #pQuick,.pbar[data-c] .pwhy{display:none!important}
 .pgo{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#000a;color:#fff;font:800 clamp(24px,7vw,44px)/1.1 var(--cond);text-transform:uppercase;text-align:center;padding:24px;cursor:pointer}
 @media(orientation:landscape) and (max-height:500px){
-  body{padding-bottom:calc(6px + var(--pbh,56px))}
-  .game{--bs:calc(100dvh - 12px - var(--pbh,56px))}
-  .pbar{display:flex;align-items:center}
-  .pbar .pr{flex:1 1 0}
+  body{padding-bottom:calc(6px + var(--pbh,80px))}
+  .game{--bs:calc(100dvh - 12px - var(--pbh,80px))}
+  .pbar{display:flex;flex-wrap:wrap;align-items:center}
+  #pDirs{flex:1 1 230px}
+  #pScn{display:flex!important;flex:3 1 500px}
+  #pScn .key{flex:1 1 0}
   #pPlantRow{flex:none}
-  #pPlantRow .key{flex:none;padding:4px 18px}
-  #pFold{flex:none;width:44px}
-  .pbar .pr .key{font-size:14.5px}
+  #pPlantRow .key{flex:none;padding:3px 18px}
+  #pFold{flex:none;width:40px}
+  .pwhy{flex:1 0 100%;order:9}
+  .pbar .pr{flex:1 1 0;grid-column:auto}
+  .pbar .pr .key{font-size:13.5px}
 }
 </style>
 </head>
@@ -328,12 +336,14 @@ body{padding-bottom:calc(var(--pbh,112px) + max(22px,env(safe-area-inset-bottom,
   <div class="pr" id="pPlantRow" hidden><button class="key go" type="button" id="pPlant"><span></span></button></div>
   <button class="key" type="button" id="pQuick" aria-pressed="false" aria-label="Saisie rapide : les scènes lancent les trois fléchettes à 250 ms"><span>Saisie<br>rapide</span></button>
   <button class="key" type="button" id="pFold" aria-label="Replier la barre du prototype" aria-expanded="true">▾</button>
+  <p class="pwhy" id="pWhy"></p>
 </div>
 
 <script src="/proto/kit.js"></script>
 <script src="/proto/scenes-a.js"></script>
 <script src="/proto/scenes-b.js"></script>
 <script src="/proto/scenes-c.js"></script>
+<script src="/proto/scenes-stub.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -441,8 +451,8 @@ function runFx() {
     }
   }
   const fall = at => { if (f.closed && !f.won && !RM) $('hits').querySelectorAll('.dart').forEach((el, i) => { const x = +el.dataset.x, y = +el.dataset.y; el.animate([{transform:`translate(${x}px,${y}px)`, opacity:1}, {transform:`translate(${x}px,${y + 45}px) rotate(12deg)`, opacity:0}], {duration:T.fall, delay:at + i * T.fallStep, fill:'forwards', easing:'ease-in'}); }); };
-  // Sounds are scheduled on the audio clock so the impact lands with the dart and each jingle with its band
-  play(f.ev?.id === 'bust' ? 'bust' : f.d.m ? 'hit' : 'miss', land / 1000);
+  // Sounds are scheduled on the audio clock so the impact lands with the dart and each jingle with its band; a double, triple or expression scene brings its own (cx.hits)
+  if (!f.scene) play(f.ev?.id === 'bust' ? 'bust' : f.d.m ? 'hit' : 'miss', land / 1000);
   // After the moment: the next-player band, then the match-point scene (silent when the pack has none: no heartbeat in the prototype)
   const after = at => {
     let end = at;
@@ -450,11 +460,18 @@ function runFx() {
       sting(f.next.t, 'turn', f.next.pal, at, f.next.sub, !!f.next.sub); play(f.next.sub ? 'finish' : 'turn', at / 1000);
       end = at + T.small;
     }
-    if (f.tense && PACKS[dir]?.tense) timers.push(setTimeout(() => startScene('tense', f), end + 200));
+    if (f.tense && hasScene('tense')) timers.push(setTimeout(() => startScene('tense', f), end + 200));
   };
+  // Double, triple and expression scenes start when the dart lands and block nothing (the next dart stops them); what follows waits for their length
+  if (f.scene) {
+    const len = Kit.DUR[f.scene === 'expr' ? 'expr' : f.force.level];
+    timers.push(setTimeout(() => startScene(f.scene, f), land));
+    fall(land + len); after(land + len);
+    return;
+  }
   // 180, win and lead go to the pack of the chosen direction (the old band stays when it has no such scene)
   const key = {180:'s180', win:'win', lead:'lead'}[f.ev?.id];
-  if (key && PACKS[dir]?.[key]) {
+  if (key && hasScene(key)) {
     timers.push(setTimeout(() => startScene(key, f, () => { fall(0); after(0); }), land));
     return;
   }
@@ -469,23 +486,69 @@ function runFx() {
 
 // PROTO: what a scene gets in cx (see kit.js); read from the screen at the moment the scene starts
 const toScreen = (x, y) => { const m = $('board').getScreenCTM(); if (!m) return {x:innerWidth / 2, y:innerHeight * .4}; const p = new DOMPoint(x, y).matrixTransform(m); return {x:p.x, y:p.y}; };
-function sceneInit(key, f) {
+// Centre of a segment in board units (a dart noted on the pad has no position)
+const segXY = (m, n) => {
+  if (n === 25) return {x:0, y:m === 2 ? 0 : -15};
+  const a = (ORDER.indexOf(n) * 18 - 90) * Math.PI / 180, r = m === 3 ? 105 : m === 2 ? 160 : 132;
+  return {x:+(r * Math.cos(a)).toFixed(1), y:+(r * Math.sin(a)).toFixed(1)};
+};
+const HIT = new Set(['double', 'triple', 'expr']);
+let forced = {}, VAR = {};
+// Variant 0|1 of a scene, alternated per direction and scene (only at forces 1 and 2); rec.js can force one
+function variantFor(pack, key, level) {
+  if (forced.variant != null) return forced.variant;
+  if (level > 2) return 0;
+  const k = pack + ':' + key; return VAR[k] = 1 - (VAR[k] ?? 1);
+}
+// The dart that triggers a double, triple or expr scene
+function hitInit(key, f, pack) {
+  const d = f.d, xp = f.ev?.x ? f.ev : null, seg = SEG[`${d.m}:${d.n}`] ?? [], p = d.x != null ? d : segXY(d.m, d.n), lvl = f.force.level, why = f.force.why;
+  const name = seg[0] ?? '', o = {
+    m:d.m, n:d.n, x:p.x, y:p.y, force:{level:lvl, why}, name, sub:xp?.sub ?? seg[1] ?? '', variant:variantFor(pack, key, lvl),
+    line: xp ? xp.t : name || (lvl === 4 ? why : '')   // the one line of text of a double or triple: expression first, then the reason at force 4
+  };
+  if (key !== 'expr') o.total = d.n === 25 ? [25, 50] : d.m === 3 ? [d.n, 2 * d.n, 3 * d.n] : [d.n, 2 * d.n];
+  if (xp) o.expr = {id:xp.id, name:xp.t, sub:xp.sub, level:xp.lvl};
+  o.announce = xp ? `${xp.t}. ${xp.sub}` : name ? `${name}, ${seg[1]}` : lvl === 4 ? why : '';
+  o.info = key === 'expr' ? `${xp.t} · ${xp.sub}` : `${lab(d)} · force ${lvl}/4${why ? ' · ' + why : ''}${xp ? ' · ' + xp.t : name ? ' · ' + name : ''}`;
+  return o;
+}
+function sceneInit(key, f, pack) {
   const g = replay(), names = S.cfg.names, over = g.winner >= 0, tense = key === 'tense', who = tense ? g.p : f.who;
-  const list = tense ? g.cur : g.st[who].visits.at(-1).darts;
+  const open = !tense && !over && g.p === who && g.cur.length;   // a double or triple thrown mid-visit: the visit is not closed yet
+  const list = tense || open ? g.cur : g.st[who].visits.at(-1)?.darts ?? [];
   const els = [...$('hits').querySelectorAll('.dart')], pl = list.filter(x => x.x != null);
   const ball = tense ? matchPoint(g, S) : null;
-  return {
-    svg:$('board'), hits:$('hits'), names:[...names], who, pal:pcol, rows:[...$('rows').children], rm:RM, sum:sumOf(list),
+  const o = {
+    key, pack, svg:$('board'), hits:$('hits'), names:[...names], who, pal:pcol, rows:[...$('rows').children], rm:RM, sum:sumOf(list),
     darts: els.length === pl.length ? pl.map((x, i) => ({m:x.m, n:x.n, x:x.x, y:x.y, el:els[i]})) : [],
     scores:{before:[...f.before], after:names.map((_, i) => !over && i === g.p ? g.rem[i] - sumOf(g.cur) : g.rem[i])},
     lead:f.lead, finish: tense ? ball?.[0] && {m:ball[0].m, n:ball[0].n} : key === 'win' ? {m:f.d.m, n:f.d.n} : null,
     toScreen, unit: $('board').getScreenCTM()?.a ?? 1, say: t => { $('live').textContent = t; }
   };
+  if (key === 's180') o.sub = 'Maximum';
+  if (key === 'win') { const {level, line, call} = winForce(S, g); Object.assign(o, {force:{level, line}, call, info:`${call} · force ${level}/3 · ${line}`}); }
+  if (HIT.has(key)) Object.assign(o, hitInit(key, f, pack));
+  return o;
+}
+// Pack of a scene: the chosen direction's; "Mélange" draws one at the moment the scene plays (shuffled, never the same twice in a row for a type of scene).
+// A pack without the scene falls back to the plain scene of PACKS.stub.
+const MIX = {};
+const packWith = key => [...'abc'].filter(k => PACKS[k]?.[key]);
+const hasScene = key => dir === 'm' ? packWith(key).length > 0 : !!PACKS[dir]?.[key];
+function packFor(key) {
+  const k = dir === 'm' ? mixNext(MIX[key] ??= {}, packWith(key)) : dir;
+  return PACKS[k]?.[key] ? [k, PACKS[k][key]] : ['stub', PACKS.stub?.[key]];
 }
 function startScene(key, f, cont) {
   stopScene();
   if (document.hidden) return;
-  scn = Kit.run(PACKS[dir][key], sceneInit(key, f), () => { scn = null; cont?.(); });
+  const [pack, fn] = packFor(key);
+  if (!fn) return;
+  const init = sceneInit(key, f, pack);
+  if (init.announce) $('live').textContent = init.announce;
+  if (init.info) $('pWhy').textContent = init.info;
+  scn = Kit.run(fn, init, () => { scn = null; cont?.(); });
 }
 
 // MOMENTS:BEGIN pure game logic and moment detection, no DOM: tests/moments.test.mjs loads this block
@@ -555,26 +618,97 @@ function overtake(s, g) {
 const glued = (a, b) => a.x != null && b.x != null && a.m > 0 && a.m === b.m && a.n === b.n && (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= 100 + 1e-6;
 const stuck = (cur, d) => cur.some(c => glued(c, d)) && !cur.some((c, i) => cur.slice(i + 1).some(c2 => glued(c, c2)));
 
-// What a dart triggers. s: state before the dart (d not in s.darts). Returns the moment band, whether a visit closed,
-// the next-player band (with a "to finish" line on a missed chance) and whether match point follows.
+// Kind of a dart: a bull is the double bull (50); the single 25 is neither a double nor a bull
+const kindOf = d => d.m === 3 ? 'triple' : d.m === 2 ? (d.n === 25 ? 'bull' : 'double') : null;
+// Segments that have a name in the darts glossary: [name, gloss in French]
+const SEG = {'2:20':['Double top', 'le double 20'], '2:1':['Madhouse', 'le double 1, celui qui rend fou'], '2:25':['Bullseye', 'le centre, 50 points'], '3:6':['The Devil', 'le triple 6'], '2:3':['Basement', 'le double 3']};
+
+// Force of a double, triple or bull, 1 to 4: points for the score, the difficulty, the repetition in the visit, the rarity for this player,
+// the weight in the leg and the tension. Pure: no rule or score depends on it. s: state before the dart d. Returns {level, why}; why = the strongest reason.
+function force(s, d) {
+  const b = replay(s), a = replay({...s, darts:[...s.darts, d]}), p = b.p, names = s.cfg.names, pts = val(d), kind = kindOf(d), dbl = s.cfg.dbl;
+  const mine = [...b.st[p].visits.flatMap(v => v.darts), ...b.cur], strong = x => x.m >= 2, rare = x => x.m === 3 || (x.m === 2 && x.n === 25);
+  let tot = 0; const why = [];   // why: reasons in priority order
+  const add = (n, t) => { tot += n; if (n && t) why.push(t); };
+  // Importance: a dart still to throw in this visit can win the leg (+2), or the visit brings the player within one visit of a finish (+1)
+  const reach = g => !!checkout(g.rem[p] - (g.p === p ? sumOf(g.cur) : 0), g.p === p ? 3 - g.cur.length : 3, dbl);
+  if (a.winner < 0 && a.lastBust !== p) {
+    if (a.p === p && a.cur.length && matchPoint(a, s)) add(2, 'pour la manche');
+    else if (reach(a) && !reach(b)) add(1, 'à portée de finition');
+  }
+  // Repetition: the 2nd double, triple or bull of the visit (+1), the 3rd (+2)
+  const before = b.cur.filter(strong).map(kindOf), rep = before.length;
+  add(rep && Math.min(rep, 2), [...before, kind].every(k => k === kind) ? `${rep + 1}e ${kind}` : [...before, kind].join(' puis '));
+  // Rarity for this player: his first triple or bull, or his best dart so far (from the 7th); only once
+  if (rare(d) && !mine.some(rare)) add(1, `ton premier ${kind}${s.legs.length ? ' de la manche' : ''}`);
+  else if (mine.length >= 6 && mine.every(x => val(x) < pts)) add(1, 'ta meilleure fléchette');
+  // Tension: an opponent can finish at his next visit
+  const q = names.findIndex((_, i) => i !== p && checkout(a.rem[i], 3, dbl));
+  if (q >= 0) add(1, `${names[q]} peut finir`);
+  add(pts >= 51 ? 2 : pts >= 30 ? 1 : 0, `${pts} points`);
+  if (kind !== 'double') tot += 1;   // difficulty: triple or bull
+  if (!why.length) why.push(`${pts} points`);
+  return {level: tot >= 6 ? 4 : tot >= 4 ? 3 : tot >= 2 ? 2 : 1, why: why[0]};
+}
+// Strength of a win, 1 to 3, with a true line: 2 = finish of 60 or more, or an opponent could finish at his next visit; 3 = finish of 100 or more, or 100 points down at some point.
+// s: state with the winning dart in, g its replay.
+function winForce(s, g = replay(s)) {
+  const w = g.winner, nm = s.cfg.names, F = g.st[w].visits.at(-1).sum, others = nm.map((_, i) => i).filter(i => i !== w);
+  const near = others.filter(i => checkout(g.rem[i], 3, s.cfg.dbl)).sort((x, y) => g.rem[x] - g.rem[y]);
+  let down = 0;
+  for (let k = 1, K = Math.min(...g.st.map(x => x.visits.length)); k <= K && others.length; k++) { const r = remAt(s, g, k); down = Math.max(down, r[w] - Math.min(...others.map(i => r[i]))); }
+  const level = F >= 100 || down >= 100 ? 3 : F >= 60 || near.length ? 2 : 1, fin = `finition de ${F}`;
+  const line = level === 3 && F < 100 ? `${down} points de retard rattrapés` : level === 2 && F < 60 ? `il restait ${g.rem[near[0]]} à ${nm[near[0]]}` : fin;
+  return {level, line, call: F === 170 ? 'Big fish' : 'Game shot'};
+}
+// Mixed draw: a shuffled order, used up before the next one; never the same pick twice in a row, not even between two shuffles. st = {q, last}
+function mixNext(st, items, r = Math.random) {
+  if (!st.q?.length) {
+    const q = items.slice();
+    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+    if (q.length > 1 && q[0] === st.last) q.push(q.shift());
+    st.q = q;
+  }
+  return st.last = st.q.shift();
+}
+
+// What a dart triggers. s: state before the dart (d not in s.darts). Returns the moment (ev), whether a visit closed, the next-player band
+// (with a "to finish" line on a missed chance), whether match point follows, and the scene of the dart itself: 'double' (bull included), 'triple' or 'expr'
+// with its force. ev.x = an expression of the game (shown by name); ev.lvl = its level.
 function detect(s, d, now = Date.now()) {
   const b = replay(s), a = replay({...s, darts:[...s.darts, d]}), p = b.p, names = s.cfg.names, nm = names[p];
   const vs = a.st[p].visits, v = vs.length > b.st[p].visits.length ? vs.at(-1) : null, ok = v && !v.bust, sum = v?.sum;
   const prev = b.st[p].visits.at(-1), known = topVisit(s, b, evening(s, now)), won = a.winner >= 0;
-  const ld = v && !won ? overtake(s, a) : null;
+  const ld = v && !won ? overtake(s, a) : null, kind = kindOf(d);
   const e = (id, t, k, sub, pi = p, say = !!sub) => ({id, t, k, sub, pi, say});
+  const xp = (id, t, sub, lvl) => ({...e(id, t, 'big', sub, p, true), x:true, lvl});
+  // A closed visit of three darts, for the expressions that need all three
+  const ds = ok && !won && v.darts.length === 3 ? v.darts : null, n0 = ds?.[0].n, ns = ds?.map(x => x.n).sort((x, y) => x - y).join(), sameDart = ds?.every(x => x.m === ds[0].m && x.n === n0);
+  const word = ds?.[0].m === 3 ? 'triple' : 'double';
   let ev = null;
   if (won) ev = e('win', `${nm} gagne`, 'big');
   else if (v?.bust) ev = e('bust', 'Bust', 'bust');
-  else if (sum === 180) ev = e('180', '180', 'big');
+  else if (sum === 180) ev = e('180', '180', 'big', 'Maximum');
+  else if (ds && n0 !== 25 && ds.every(x => x.n === n0) && new Set(ds.map(x => x.m)).size === 3) ev = xp('shanghai', 'Shanghai', `simple, double et triple du ${n0}`, 4);
+  else if (ds?.every(x => x.n === 25)) ev = xp('hat', 'Hat trick', 'trois fois le centre', 4);
+  else if (sameDart && ds[0].m >= 2) ev = xp('bed3', 'Three in a bed', `trois fois le ${word} ${n0}`, 4);
+  else if (ds?.every(x => x.m === 3) && ns === '1,5,20') ev = xp('champagne', 'Champagne breakfast', 'les triples 20, 5 et 1 : 85', 3);
   else if (ok && sum >= 80 && known && sum > known.sum) ev = e('record', `Record : ${sum}`, 'small', known.who === nm ? `Ton ancien record : ${known.sum}` : `${known.who} avait fait ${known.sum}`);
   else if (ld) ev = e('lead', `${names[ld.now]} en tête`, 'small', `devant ${names[ld.old]}`, ld.now);
   else if (ok && prev?.bust && sum >= 60) ev = e('revenge', 'Revanche', 'small', `${nm} : ${sum} après un bust`);
-  else if (ok && sum >= 100) ev = e('vol', `${sum} !`, 'small');
+  else if (ok && sum >= 100) ev = xp('ton', sum === 100 ? 'Ton' : `Ton ${sum - 100}`, `${sum} points`, sum >= 140 ? 3 : 2);
+  else if (ok && sum === 95) ev = xp('baby', 'Baby ton', '95 points', 1);
+  else if (ds?.every(x => x.m === 1) && ns === '1,5,20') ev = xp('bnb', 'Bed and breakfast', '20, 5 et 1 : 26', 1);
+  else if (ds?.every(x => x.m === 1 && x.n === 1)) ev = xp('nails', 'Bag of nails', 'trois fois le 1', 1);
   else if (v && v.darts.length === 3 && v.darts.every(x => !x.m)) ev = e('miss3', 'Trois dehors', 'small', 'le mur dit merci');
+  else if (sameDart && ds[0].m === 1 && n0 >= 2) ev = xp('bed3s', 'Three in a bed', `trois fois le ${n0}`, 1);
   else if (stuck(b.cur, d)) ev = e('stuck', 'Collées !', 'small', undefined, p, true);
-  else if (d.n === 25 && d.m === 2) ev = e('bull', 'Bull !', 'small');
-  else if (d.m === 3) ev = e('triple', `Triple ${d.n}`, 'small');
+  else if (kind) ev = e(kind, lab(d), 'small');
+  // The scene of the dart itself. Shanghai, hat trick and three in a bed ending on a double, triple or bull play the double or triple scene at force 4
+  let scene = null, fo = null;
+  const big = /^(shanghai|hat|bed3)$/.test(ev?.id);
+  if (kind && (big || !ev || ev.id === kind)) { scene = kind === 'triple' ? 'triple' : 'double'; fo = force(s, d); if (big) fo = {...fo, level:4}; }
+  else if (ev?.x) { scene = 'expr'; fo = {level:ev.lvl, why:''}; }
   let next = null;
   if (v && !won) {
     next = {p:a.p};
@@ -583,7 +717,7 @@ function detect(s, d, now = Date.now()) {
     const r = a.rem[a.p];
     if (had && names.length > 1 && checkout(r, 3, s.cfg.dbl)) { next.t = `À ${names[a.p]} de finir`; next.sub = `il reste ${r} point${r > 1 ? 's' : ''}`; }
   }
-  return {ev, closed:!!v, won, next, tense:!!matchPoint(a, s)};
+  return {ev, closed:!!v, won, next, tense:!!matchPoint(a, s), scene, force:fo};
 }
 // MOMENTS:END
 
@@ -767,7 +901,7 @@ function addDart(d, auto) {
   S.darts.push(d);
   const ev = r.ev && {...r.ev, pal:pcol(r.ev.pi)};
   const next = r.next && {t:r.next.t ?? `À ${S.cfg.names[r.next.p]}`, sub:r.next.sub, pal:pcol(r.next.p)};
-  fx = {d, dart:d.x != null, ev, closed:r.closed, won:r.won, next, tense:r.tense, who:b.p, before:b.rem, lead: r.ev?.id === 'lead' ? overtake(S, replay()) : null};
+  fx = {d, dart:d.x != null, ev, closed:r.closed, won:r.won, next, tense:r.tense, scene:r.scene, force:r.force, who:b.p, before:b.rem, lead: r.ev?.id === 'lead' ? overtake(S, replay()) : null};
   save(); render(); runFx();
 }
 
@@ -878,6 +1012,7 @@ $('nGo').onclick = () => {
 
 function save() {}   // PROTO: the game lives in memory only
 
+// PROTO-SITU:BEGIN seeded games and the situations of the bar, no DOM: tests/proto.test.mjs loads this block too
 // PROTO: seeded games. Positions are in board units (1 = 1 mm), a little irregular but always inside the ring they name.
 let sa = 1;
 const rnd = () => { sa = sa + 0x6D2B79F5 | 0; let t = Math.imul(sa ^ sa >>> 15, 1 | sa); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -916,22 +1051,87 @@ const SCN = {
   // Léa starts the leg and leads by 4 after two visits each; Tom's last dart puts him 7 ahead at equal visits
   tete: {legs:[1], vis:[[41, 60], [45, 60, 60]], cur:[[1, 20], [1, 17]], go:[[2, 17]]}
 };
+// Situations of the buttons "Double", "Triple" and "Victoire": always played by the engine, the force is computed, never imposed. Tom (index 0) is always the one to throw.
+// Léa's totals keep her out of finishing range unless the situation says so (tension). Doubles, triples and bull of Tom's earlier darts matter for the rarity.
+const MID = [[100, 81], [85, 60]];
+const NO3 = [[[1, 20], [2, 20], [2, 20]], [[1, 20], [2, 20], [2, 20]], [[1, 20], [2, 20], [2, 20]], [[2, 20], [2, 18], [1, 25]]];   // Tom: 401, no triple, no bull
+const SITU = {
+  double: [
+    {vis:MID, cur:[], go:[[2, 8]]},                                                              // 1: D8 in the middle of a leg
+    {vis:MID, cur:[[2, 16]], go:[[2, 20]]},                                                      // 2: second double of the visit
+    {vis:[[140, 100, 100, 65], [60, 45, 45, 60]], cur:[[2, 8]], go:[[2, 20]]},                   // 3: D20 leaves 40, the next dart can win
+    {vis:[NO3, [100, 100, 100, 100]], cur:[], go:[[2, 25]]}                                                 // 4: first bull leaves the bull for the leg, Léa on 101 can finish
+  ],
+  triple: [
+    {vis:MID, cur:[], go:[[3, 3]]},                                                              // 1: T3
+    {vis:MID, cur:[], go:[[3, 20]]},                                                             // 2: T20
+    {vis:MID, cur:[[3, 19]], go:[[3, 20]]},                                                      // 3: second triple of the visit
+    {vis:[[140, 100, 100, 61], [100, 100, 100, 100]], cur:[], go:[[3, 20]]}                      // 4: T20 leaves 40 for the leg, Léa on 101 can finish
+  ],
+  win: [
+    {vis:[[140, 100, 100, 81, 48], [60, 60, 60, 60, 60]], cur:[], go:[[2, 16]]},                 // 1: finish of 32
+    {vis:[[140, 100, 100, 77], [60, 60, 60, 60]], cur:[[3, 20]], go:[[2, 12]]},                  // 2: finish of 84
+    {vis:[[140, 100, 81, 60], [60, 60, 60, 60]], cur:[[3, 20], [1, 20]], go:[[2, 20]]}           // 3: finish of 120
+  ]
+};
+// Expressions, one situation each (the third dart of a visit completes them). Léa's 177 keeps every record out of the way.
+const BX = [[60, 45], [177, 60]];
+const EXPR = [
+  {id:'shanghai', cur:[[1, 7], [2, 7]], go:[[3, 7]]},       // ends on a triple: triple scene at force 4
+  {id:'shanghai-s', cur:[[2, 7], [3, 7]], go:[[1, 7]]},     // ends on a single: expr scene at level 4
+  {id:'hat', cur:[[2, 25], [2, 25]], go:[[2, 25]]},
+  {id:'bed3', cur:[[2, 16], [2, 16]], go:[[2, 16]]},
+  {id:'champagne', cur:[[3, 20], [3, 5]], go:[[3, 1]]},
+  {id:'ton', cur:[[3, 20], [3, 20]], go:[[1, 20]]},
+  {id:'baby', cur:[[3, 19], [1, 20]], go:[[1, 18]]},
+  {id:'bnb', cur:[[1, 20], [1, 5]], go:[[1, 1]]},
+  {id:'nails', cur:[[1, 1], [1, 1]], go:[[1, 1]]},
+  {id:'bed3s', cur:[[1, 7], [1, 7]], go:[[1, 7]]},
+  {id:'dtop', cur:[], go:[[2, 20]]},
+  {id:'madhouse', cur:[], go:[[2, 1]]},
+  {id:'basement', cur:[], go:[[2, 3]]},
+  {id:'bullseye', cur:[], go:[[2, 25]]},
+  {id:'devil', cur:[], go:[[3, 6]]},
+  {id:'bigfish', vis:[[140, 100, 91], [60, 60, 60]], cur:[[3, 20], [3, 20]], go:[[2, 25]]}   // win by 170
+].map(e => ({vis:BX, ...e}));
+// PROTO-SITU:END
 let dir = 'a', pt = [], quick = false;
+PACKS.m = {name:'Mélange'};   // not a pack: each scene resolves its own at the moment it plays (packFor)
 const stopPt = () => { pt.forEach(clearTimeout); pt = []; };
-function play(d, id) {
-  d = String(d).toLowerCase(); const c = SCN[id]; if (!c || !/^[abc]$/.test(d)) return;
-  $('pGo')?.remove(); setDir(d); clearT(); stopPt(); fx = null;
+// A segment named in the usual way: T20, D3, S5, Bull, 25
+const parseSeg = t => { const m = String(t).trim().match(/^([sdt])(\d{1,2})$|^(bull|b|bullseye)$|^25$/i); if (!m) return null; return m[3] ? [2, 25] : m[1] ? [{s:1, d:2, t:3}[m[1].toLowerCase()], +m[2]] : [1, 25]; };
+const idx = {};   // index of the situation last played by each button (double, triple, expr, win): the next press moves to the next one
+// The situation to play: a segment asked for by name (mid-leg, force computed), a list entry by level or name, or the next of the list
+function situation(id, o) {
+  if (o.seg) { const g = parseSeg(o.seg); return g && {vis:MID, cur:[], go:[g]}; }
+  const L = id === 'expr' ? EXPR : SITU[id]; if (!L) return SCN[id];
+  const i = o.expr ? L.findIndex(e => e.id === o.expr) : o.level ? o.level - 1 : ((idx[id] ?? -1) + 1) % L.length;
+  if (!L[i]) return null;
+  idx[id] = i; return L[i];
+}
+function play(d, id, o = {}) {
+  d = String(d).toLowerCase(); if (!/^[abcm]$/.test(d)) return;
+  const c = situation(id, o); if (!c) return;
+  $('pGo')?.remove(); setDir(d); clearT(); stopPt(); fx = null; forced = {variant:o.variant ?? null}; $('pWhy').textContent = '';
   S = game({legs:c.legs, vis:c.vis, cur:quick ? [] : c.cur}); render();
+  paintScn(id, o.expr);
   // Short phones: scroll just enough for "Raté" to sit above the bar (the match-point row and the bar's third row are reserved for "balle")
   const bar = $('pbar'), room = innerHeight - (bar.hasAttribute('data-c') ? 0 : bar.offsetHeight + (id === 'balle' ? 50 : 0)) - 8;
   const need = $('missBtn').getBoundingClientRect().bottom + (id === 'balle' ? 43 : 0) - room;
   if (need > 0 && innerWidth < 600 && innerHeight > innerWidth) scrollBy(0, need);
-  (quick ? [...c.cur, ...c.go] : c.go).forEach((x, i) => pt.push(setTimeout(() => addDart(pos(x[0], x[1]), true), quick ? 400 + i * 250 : 700 + i * 900)));
+  const mk = x => o.pad ? {m:x[0], n:x[1]} : pos(x[0], x[1]);   // pad: no position, scenes start from the centre of the segment
+  (quick ? [...c.cur, ...c.go] : c.go).forEach((x, i) => pt.push(setTimeout(() => addDart(mk(x), true), quick ? 400 + i * 250 : 700 + i * 900)));
 }
 // The bar: directions (name of the pack), scenes, and the "plant the winning dart" button while a match point waits
-const SCENES = [['180', '180'], ['balle', 'Pour la manche'], ['tete', 'Passe en tête']];
+const SCENES = [['double', 'Double'], ['triple', 'Triple'], ['expr', 'Expressions'], ['win', 'Victoire'], ['balle', 'Pour la manche'], ['tete', 'Passe en tête'], ['180', '180']];
+// Buttons that walk through a list show where they are: "Triple 3/4"; Expressions shows the position in the list, the page shows its name
+function paintScn(id, expr) {
+  const b = $('pScn').querySelector(`[data-s="${id}"]`), L = id === 'expr' ? EXPR : SITU[id]; if (!b || !L) return;
+  const base = SCENES.find(x => x[0] === id)[1], i = idx[id] ?? 0;
+  b.lastChild.textContent = id === 'expr' ? `Expr. ${i + 1}/${L.length}` : `${base} ${i + 1}/${L.length}`;
+}
 function paintDirs() {
-  $('pDirs').innerHTML = [...'abc'].map(k => `<button class="key" type="button" data-d="${k}" aria-pressed="${k === dir}"><b class="dl">${k.toUpperCase()}</b><span></span></button>`).join('');
+  $('pDirs').innerHTML = [...'abcm'].map(k => `<button class="key" type="button" data-d="${k}" aria-pressed="${k === dir}">${k === 'm' ? '' : `<b class="dl">${k.toUpperCase()}</b>`}<span></span></button>`).join('');
   $('pDirs').querySelectorAll('button').forEach(b => { const nm = PACKS[b.dataset.d]?.name ?? b.dataset.d.toUpperCase(); b.lastChild.textContent = nm; b.title = nm; b.setAttribute('aria-label', `Direction ${b.dataset.d.toUpperCase()} : ${nm}`); });
 }
 function setDir(d) { dir = d; if (!location.hash.toLowerCase().startsWith('#' + d)) history.replaceState(null, '', '#' + d); paintDirs(); }
@@ -957,16 +1157,17 @@ function buildBar() {
   };
   new ResizeObserver(() => document.documentElement.style.setProperty('--pbh', ($('pbar').hasAttribute('data-c') ? 0 : $('pbar').offsetHeight) + 'px')).observe($('pbar'));
 }
-// #b opens with direction B; #b/180 also asks for one touch (the browser needs it for sound), then plays the scene
-const fromHash = () => { const m = location.hash.match(/^#([abc])(?:\/(180|balle|tete))?$/i); return m && [m[1].toLowerCase(), m[2]]; };
+// #b opens with direction B; #b/180 also asks for one touch (the browser needs it for sound), then plays the scene; #m/triple/3 = level 3, #a/expr/champagne = that expression
+const fromHash = () => { const m = location.hash.match(/^#([abcm])(?:\/(180|balle|tete|double|triple|expr|win)(?:\/([\w-]+))?)?$/i); return m && [m[1].toLowerCase(), m[2]?.toLowerCase(), m[3]]; };
 function applyHash(wait) {
   const h = fromHash(); if (!h) return;
   setDir(h[0]); if (!h[1]) return;
-  if (!wait) return play(h[0], h[1]);
+  const o = h[2] ? (/^\d$/.test(h[2]) ? {level:+h[2]} : {expr:h[2]}) : {};
+  if (!wait) return play(h[0], h[1], o);
   const go = document.createElement('div');
   go.id = 'pGo'; go.className = 'pgo'; go.setAttribute('role', 'button'); go.tabIndex = 0;
-  go.textContent = `Touchez pour lancer : ${h[0].toUpperCase()} · ${SCENES.find(s => s[0] === h[1])[1]}`;
-  go.onclick = () => play(h[0], h[1]); document.body.appendChild(go);
+  go.textContent = `Touchez pour lancer : ${h[0] === 'm' ? 'Mélange' : h[0].toUpperCase()} · ${SCENES.find(s => s[0] === h[1])[1]}`;
+  go.onclick = () => play(h[0], h[1], o); document.body.appendChild(go);
 }
 addEventListener('hashchange', () => applyHash(false));
 window.PROTO = {play, state: () => S, get dir() { return dir; }};
