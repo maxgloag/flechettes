@@ -426,7 +426,7 @@ function s180(cx) {
     // camera: the last view is fitted above the display, the three darts together
     const fin = L.fin ??= fitCam(cam({c: add(GC, [0, 22, 62]), d: 195, th: 60 * RAD, ph: 220 * RAD}), [...tips.flatMap((tp, i) => dartPts(tp, D[i].a)), ...geo().q[0].pieces[1].poly], L.land ? {x: 10, y: 10, w: W * .58 - 20, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .575 - 24}, W, Hh);
     // first view: the triple 20 and its number, big in the upper half, the first dart comes in from below
-    L.c1 ??= fitCam(cam({c: add(GC, [0, 20, 0]), d: 150, th: 54 * RAD, ph: -112 * RAD}), [...geo().q[0].pieces[1].poly, geo().q[0].lab, ...tips], L.land ? {x: W * .12, y: 10, w: W * .76, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .56}, W, Hh, 1.8);
+    L.c1 ??= fitCam(cam({c: add(GC, [0, 20, 0]), d: 150, th: 54 * RAD, ph: -112 * RAD}), [...geo().q[0].pieces[1].poly, geo().q[0].lab, ...tips], L.land ? {x: W * .12, y: 10, w: W * .76, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .56}, W, Hh, 1.45);
     let spec;
     if (!m) spec = fin;
     else if (t < T.cut2) { const c1 = L.c1; spec = {...c1, zoom: c1.zoom * lerp(1, 1.07, eIO(prog(t, 450, T.cut2)))}; }
@@ -588,7 +588,7 @@ function tense(cx) {
   const sd = cx.snd;
   if (m) { sd.tone({at: 640, f: 190, to: 80, dur: 130, vol: .26}); sd.noise({at: 640, dur: 40, f: 2400, q: 2.5, vol: .22}); clacks(sd, landings(cells), .06); }
   else sd.tone({at: 0, f: 190, to: 80, dur: 120, vol: .2});
-  cx.say(`Balle de manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`);
+  cx.say(`Pour la manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`);
   // the number of the segment is printed outside the double: the frame takes it in, so nothing is drawn over it
   const numAt = f.n === 25 ? null : P2((R.dOut + R.num) / 2 + 2, (Math.max(0, ORDER.indexOf(f.n)) * 18 - 90) * RAD);
   const geom = () => {
@@ -658,18 +658,25 @@ function lead(cx) {
     // the gap on one plate across the width, then two rows sharing the rest of the height; the cells as big as the longer name allows
     const pl = plateText([gapTxt], {x: Z.x + ip, y: 0, w: Z.w - 2 * ip, h: availH * .26});
     const rowH = (availH - pl.h - 8) / 2, h0 = Math.min(rowH - 10, 100);
-    const cw = Math.min(h0 / ASP, availW / ((N + 1.2) * (1 + GAPK))), gp = cw * GAPK, h = cw * ASP;
+    let cw = Math.min(h0 / ASP, availW / ((N + 1.2) * (1 + GAPK))), gp = cw * GAPK, h = cw * ASP;
+    // long names: one plate per name (the whole name turns as a block) instead of tiny cells
+    const plateMode = cw * ASP * .96 < 40, em = Math.max(measure(nm(old)), measure(nm(now))) + .34, fs0 = h0 / 1.1, pxs = fs0 * 1.1 / ASP * 1.3;
+    const pfs = Math.min((availW - pxs) / em, fs0);
+    if (plateMode) { h = pfs * 1.1; cw = h / ASP; }
     const y0 = Z.y + ip + 2, x0 = Z.x + ip + 12, ry = r => y0 + r * rowH + (rowH - h) / 2;
-    rows = [0, 1].map(r => ({rank: {ch: rank[r], x: x0, y: ry(r), w: cw, h}, cells: pad(r === 0 ? nm(old) : nm(now)).map((c, i) => ({ch: c, x: x0 + (1.2 + i) * (cw + gp), y: ry(r), w: cw, h})), y: y0 + r * rowH, h: rowH - 4}));
+    rows = [0, 1].map(r => ({rank: {ch: rank[r], x: x0, y: ry(r), w: cw, h}, cells: plateMode ? [{ch: nm(r === 0 ? old : now), fs: pfs, x: x0 + pxs, y: ry(r), w: em * pfs, h}] : pad(r === 0 ? nm(old) : nm(now)).map((c, i) => ({ch: c, x: x0 + (1.2 + i) * (cw + gp), y: ry(r), w: cw, h})), y: y0 + r * rowH, h: rowH - 4}));
     pl.cells[0].y = y0 + 2 * rowH + 6; line = pl.cells;
     // "En tête" on the leader's row, only if it fits to the right of the longest name at a readable size
-    const rowEnd = x0 + (N + 1.2) * (cw + gp) + 10, free = Z.x + Z.w - ip - rowEnd, fsT = Math.min(h * .45, free / (measure('EN TÊTE') + .34));
+    const rowEnd = (plateMode ? x0 + pxs + em * pfs : x0 + (N + 1.2) * (cw + gp)) + 10, free = Z.x + Z.w - ip - rowEnd, fsT = Math.min(h * .45, free / (measure('EN TÊTE') + .34));
     tags = fsT >= 15 ? plateText(['EN TÊTE'], {x: Z.x + Z.w - ip - free, y: ry(0), w: free, h}, {cap: fsT}).cells : null;
     if (tags) tags[0].x = Z.x + Z.w - ip - tags[0].w;
     // timing: the old order is already in place (no turn); then every letter of both rows turns into the other name, left to right
     rows.forEach((r, ri) => {
       const from0 = pad(ri === 0 ? nm(old) : nm(now)), to0 = pad(ri === 0 ? nm(now) : nm(old)), cs = r.cells, stepMs = 48;
-      cs.forEach((c, i) => {
+      if (plateMode) {
+        const c = cs[0], a = nm(ri === 0 ? old : now), to = nm(ri === 0 ? now : old), scr2 = j => [...to].map((ch, k) => ch === ' ' || ch === '-' ? ch : LET[hash(k * 17 + j * 131 + ri * 7) % 26]).join('');
+        c.seq = [a]; c.t0 = 0; c.step = 44; c.end = 0; c.phase2 = {t0: S0 + ri * 60, step: 64, from: a, to, seq: [a, scr2(1), scr2(2), to]}; c.phase2.end = c.phase2.t0 + 3 * 64;
+      } else cs.forEach((c, i) => {
         const to = to0[i], a = from0[i];
         c.seq = [a]; c.t0 = 0; c.step = 44; c.end = 0;
         c.phase2 = {t0: S0 + i * Math.min(30, 330 / N) + ri * 30, step: stepMs, from: a, to, seq: [a, ...Array.from({length: 3}, (_, j) => LET[hash(i * 19 + j * 5 + ri * 3 + 1) % 26]), to]};
