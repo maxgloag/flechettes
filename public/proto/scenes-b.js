@@ -739,7 +739,7 @@ const mugPrint = (g, x, y, s, col) => {
   g.restore();
 };
 // o: x, y (centre), w, h, shape round|square|rect, rot, th (edge, px), sc (scale), sy (flip: 1 face up, 0 edge on), lift (0 on the table, 1 high: the shadow moves away),
-//    face paper|solid|back, pal, text + F (the number), content(g) (anything else, drawn in the mat's own frame), a
+//    face paper|solid|back, pal, text + F + ty (the number, its size, its shift up to clear the strip of card), content(g) (anything else, drawn in the mat's own frame), a
 const coaster = (g, o) => {
   const {x, y, w, pal, shape = 'round', face = 'paper'} = o, h = o.h ?? w, th = Math.max(2, Math.round(o.th ?? w * .05)), sc = o.sc ?? 1, ky = Math.max(.001, Math.abs(o.sy ?? 1)), lift = o.lift ?? 0, rot = o.rot ?? 0;
   const place = (dx, dy) => { g.translate(x + dx, y + dy); g.scale(sc, sc * ky); g.rotate(rot); };
@@ -753,7 +753,7 @@ const coaster = (g, o) => {
     shapeP(g, shape, w - 2 * ins, h - 2 * ins); g.lineWidth = Math.max(2.6, s0 * (face === 'back' ? .014 : .034));
     g.strokeStyle = face === 'paper' ? pal.c : face === 'solid' ? pal.i : CARD_S; g.globalAlpha *= face === 'solid' ? .42 : 1; g.stroke(); g.globalAlpha /= face === 'solid' ? .42 : 1;
     if (face === 'back') mugPrint(g, -w * .02, Math.min(w, h) * .2, Math.min(w, h) * .0046, PRINT);
-    else { if (o.text != null) txt(g, o.text, 0, 0, o.F, {fill: face === 'solid' ? pal.i : INK}); o.content?.(g); }
+    else { if (o.text != null) txt(g, o.text, 0, o.ty ?? 0, o.F, {fill: face === 'solid' ? pal.i : INK}); o.content?.(g); }
   }
   g.restore(); g.restore();
 };
@@ -765,7 +765,7 @@ const tagStrip = (g, o) => {
   rr(th * .5 + 3, th * .85 + 4, 'rgba(0,0,0,.45)');
   for (let j = th; j >= 1; j--) rr(j * .5, j * .85, j === th ? CARD_S : CARD);
   rr(0, 0, CARD); g.strokeStyle = pal.c; g.lineWidth = Math.max(2, h * .06); g.beginPath(); g.roundRect(-w / 2 + h * .09, -h / 2 + h * .09, w - h * .18, h - h * .18, Math.min(4, h * .1)); g.stroke();
-  if (sub) { txt(g, line, 0, -h * .17, f, {fill: INK}); txt(g, sub, 0, h * .24, f * .5, {fill: INK, w: 700, a: .85}); } else txt(g, line, 0, 0, f, {fill: INK});
+  if (sub) { txt(g, line, 0, -h * .17, f, {fill: INK}); txt(g, sub, 0, h * .24, f * .54, {fill: INK, w: 700, a: .85}); } else txt(g, line, 0, 0, f, {fill: INK});
   g.restore();
 };
 // The part of the screen the scenes may use (never "Raté", "Annuler", the scores nor the "volée" zone), the touched point P, the dart that sticks out of it
@@ -814,7 +814,7 @@ function hit(cx) {
   const tagF = D => L >= 3 ? clamp(D * .15, 20, 36) : L === 2 ? 19 : 16;
   // the strip of card with the line (and, from force 3, the gloss): size
   const tagSize = (D, withSub) => {
-    if (!line) return null; let f = tagF(D), w = twm(line, f) + f * 1.3; const maxW = Math.max(60, S.w - 8);
+    if (!line) return null; let f = tagF(D), w = Math.max(twm(line, f) + f * 1.3, withSub ? twm(String(cx.sub), f * .54, 700) + f * 1.1 : 0); const maxW = Math.max(60, S.w - 8);
     if (w > maxW) { f *= maxW / w; w = maxW; }
     return {f, w, h: f * (withSub ? 2.05 : 1.5), sub: withSub};
   };
@@ -867,7 +867,9 @@ function hit(cx) {
     C = best.c;
     tagR = best?.above ? 'above' : 'below';
   }
-  const F = fontOf(D), th = clamp(Math.round(D * .05), 3, 14);
+  // with a strip of card across its bottom (force 3 and 4), the number shrinks a hair and moves up so that the strip never bites it
+  const strip = L >= 3 ? tagSize(D, withSub && !!sub) : null, room = strip ? D * .5 - strip.h * .62 - Math.max(5, D * .025) : 0, topY = -D * (shape === 'round' ? .35 : .39);
+  const F = strip ? Math.min(fontOf(D) * .94, (room - topY) / CAP) : fontOf(D), ty = strip ? Math.min(0, room - F * CAP / 2) : 0, th = clamp(Math.round(D * .05), 3, 14);
   const land_ = STK[n].map(([dx, dy, deg]) => ({x: C.x + dx * D, y: C.y + dy * D, r: deg * RAD})), fin_ = offs.map(([dx, dy, deg]) => ({x: C.x + dx * D, y: C.y + dy * D, r: deg * RAD}));
   // the strip with the line
   const tg = tagSize(D, withSub && !!sub); let TG = null;
@@ -914,12 +916,12 @@ function hit(cx) {
   cx.canvas((g, t) => {
     if (!m) {   // reduced motion: the last mat with the total, a short fade, the same line
       const a = Math.min(prog(t, 0, 120), 1 - prog(t, len - 120, len - 10)), f = fin_[n - 1];
-      coaster(g, {x: f.x, y: f.y, w: D, th, shape, rot: f.r, face: 'solid', pal, text: tot[n - 1], F, a});
+      coaster(g, {x: f.x, y: f.y, w: D, th, shape, rot: f.r, face: 'solid', pal, text: tot[n - 1], F, ty, a});
       if (TG) tagStrip(g, {...TG, pal, line, sub: TG.sub ? sub : '', a});
       return;
     }
     const e = prog(t, len - tm.ex, len - 6) ** 2.2; g.save(); g.translate(exitVec.x * e, exitVec.y * e);
-    for (let k = 0; k < n; k++) { const s = stateOf(k, t); if (s) coaster(g, {x: s.x, y: s.y, w: D, th, shape, rot: s.r, sc: s.sc, sy: s.sy, lift: s.lift, face: s.face, pal, text: s.face === 'back' ? null : tot[k], F}); }
+    for (let k = 0; k < n; k++) { const s = stateOf(k, t); if (s) coaster(g, {x: s.x, y: s.y, w: D, th, shape, rot: s.r, sc: s.sc, sy: s.sy, lift: s.lift, face: s.face, pal, text: s.face === 'back' ? null : tot[k], F, ty}); }
     if (TG && t >= ts[n - 1] + 10) { const p = prog(t, ts[n - 1] + 10, ts[n - 1] + 100); tagStrip(g, {...TG, pal, line, sub: TG.sub ? sub : '', sc: L >= 2 ? lerp(1.22, 1, eOut5(p)) : 1}); }
     g.restore();
   });
