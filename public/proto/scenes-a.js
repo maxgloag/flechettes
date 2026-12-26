@@ -573,5 +573,191 @@ function win(cx) {
   cx.done(END);
 }
 
-PACKS.a = {name: 'Cible', s180, tense, win, lead};
+
+// ---------- shared by double, triple, expr and win: the piece of the board that detaches ----------
+const MG = document.createElement('canvas').getContext('2d');
+const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return MG.measureText(s).width; };
+const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;   // ease out with an overshoot o (1.4 = the eBack above)
+const eInP = (p, k = 2.4) => p ** k;
+// The piece of a segment (m 1..3, n 1..20 or 25): path in board units, centre C, orientation psi0 (0 = outer edge up), chord and height, outer edge
+const segPiece = (m, n, rr = R.dIn) => {
+  if (n === 25) {
+    const r = m === 2 ? R.bull : R.obull;
+    return {i: -1, k: -1, disc: r, path: new Path2D(DISC(r)), fill: m === 2 ? '#d0262f' : '#14894e', C: {x: 0, y: 0}, psi0: 0, chord: 2 * r, hu: 2 * r, r1: 0, r2: r, ytop: x => -Math.sqrt(Math.max(0, r * r - x * x))};
+  }
+  const i = Math.max(0, ORDER.indexOf(n)), q = board().q[i], k = m === 3 ? 1 : m === 2 ? 3 : rr < R.tIn ? 0 : 2, p = q.pieces[k], rc = (p.r1 + p.r2) / 2;
+  return {i, k, q, path: p.path, fill: p.fill, C: {x: rc * Math.cos(q.am), y: rc * Math.sin(q.am)}, psi0: norm180(q.am + Math.PI / 2), chord: 2 * p.r2 * Math.sin(9 * RAD), hu: p.r2 - p.r1 * Math.cos(9 * RAD),
+    r1: p.r1, r2: p.r2, ytop: x => -(Math.sqrt(p.r2 * p.r2 - x * x) - rc)};
+};
+// The piece drawn solid at screen centre S.x,S.y: psi = its rotation, sx,sy = scale along its own axes (so it can widen into a plate), depth = thickness in px, col = face
+// Returns a map board point -> screen point, so that darts can ride on it
+function drawSeg(g, G, S) {
+  const k = 1 - .07 * (S.press || 0), sx = S.sx * k, sy = S.sy * k, d = S.depth, n = Math.max(1, Math.ceil(d));
+  const xf = () => { g.translate(S.x, S.y); g.rotate(S.psi); g.scale(sx, sy); g.rotate(-G.psi0); g.translate(-G.C.x, -G.C.y); };
+  g.save(); g.globalAlpha *= S.a ?? 1;
+  if (d > .3) {
+    g.save(); g.translate(d * 1.5, d * 2.3); xf(); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(G.path); g.restore();
+    for (let j = n; j >= 1; j--) { g.save(); g.translate(.58 * d * j / n, .82 * d * j / n); xf(); g.fillStyle = darker(S.col, .62); g.fill(G.path); g.restore(); }
+  }
+  g.save(); xf(); g.fillStyle = S.col; g.fill(G.path);
+  g.strokeStyle = S.edge ?? PAPER; g.lineWidth = (S.ew ?? 2.4) / Math.sqrt(sx * sy); g.lineJoin = 'round'; g.stroke(G.path);
+  if (S.press > .01) { g.globalAlpha *= .4 * S.press; g.fillStyle = '#000'; g.fill(G.path); }
+  g.restore(); g.restore();
+  return (bx, by) => {
+    const vx = bx - G.C.x, vy = by - G.C.y, c = Math.cos(-G.psi0), s = Math.sin(-G.psi0), a = (vx * c - vy * s) * sx, b = (vx * s + vy * c) * sy, c2 = Math.cos(S.psi), s2 = Math.sin(S.psi);
+    return {x: S.x + a * c2 - b * s2, y: S.y + a * s2 + b * c2};
+  };
+}
+// The empty socket of a piece (board units): dark, with the wires that stay in place
+const wireOf = G => G.disc ? new Path2D(`M${G.disc} 0A${G.disc} ${G.disc} 0 1 0 ${-G.disc} 0A${G.disc} ${G.disc} 0 1 0 ${G.disc} 0Z`)
+  : new Path2D([G.r1, G.r2].map(r => `M${pt(r, G.q.a0)}A${r} ${r} 0 0 1 ${pt(r, G.q.a1)}`).join('') + [G.q.a0, G.q.a1].map(a => `M${pt(G.r1, a)}L${pt(G.r2, a)}`).join(''));
+function drawHole(g, G, wire) {
+  g.save(); g.fillStyle = '#03050a'; g.fill(G.path);
+  g.save(); g.clip(G.path); g.strokeStyle = 'rgba(246,247,249,.3)'; g.lineWidth = 3.2; g.stroke(G.path); g.restore();
+  g.strokeStyle = WIRE; g.lineWidth = 1.2; g.globalAlpha = .95; g.stroke(wire); g.restore();
+}
+// The wires around the socket twang once: they shift sideways, damped (amp in board units)
+function twang(g, G, amp) {
+  if (Math.abs(amp) < .05) return;
+  g.save(); g.strokeStyle = PAPER; g.lineWidth = 1.5; g.lineCap = 'butt';
+  if (G.disc) { g.beginPath(); g.arc(0, 0, G.disc + amp, 0, TAU); g.stroke(); }
+  else {
+    [G.r1, G.r2].forEach((r, j) => { g.beginPath(); g.arc(0, 0, r + amp * (j ? 1 : -1), G.q.a0, G.q.a1); g.stroke(); });
+    [[G.q.a0, 1], [G.q.a1, -1]].forEach(([a, sg]) => { const dx = -Math.sin(a) * amp * sg, dy = Math.cos(a) * amp * sg; g.beginPath(); g.moveTo(G.r1 * Math.cos(a) + dx, G.r1 * Math.sin(a) + dy); g.lineTo(G.r2 * Math.cos(a) + dx, G.r2 * Math.sin(a) + dy); g.stroke(); });
+  }
+  g.restore();
+}
+// Pad mode: the real board is hidden, the scene draws its own, centred (a = opacity)
+const padBoard = (g, c0, u, rimCol, a) => { if (a <= 0) return; const B = board(); g.save(); g.globalAlpha *= a; g.translate(c0.x, c0.y); g.scale(u, u); drawBack(g, rimCol); drawHub(g); B.q.forEach(q => drawQ(g, q, {})); g.restore(); };
+
+// The screen for a short scene: the zone opposite to the segment (the other half of the screen in portrait, the side away from the board in landscape), above "Raté" and "Annuler"
+function zoneOf(cx, c0, u) {
+  const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10, P = {x: c0.x + u * (cx.x ?? 0), y: c0.y + u * (cx.y ?? 0)}, ru = u * R.rim;
+  const tops = ['missBtn', 'undoBtn'].map(i => document.getElementById(i)?.getBoundingClientRect().top).filter(v => v > 40), bot = Math.min(Hh, ...tops);
+  let zone;
+  if (land) { const bx = c0.x + ru + 14; zone = c0.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: bot - 2 * M} : {x: M, y: M, w: c0.x - ru - 14 - M, h: bot - 2 * M}; }
+  else {
+    const up = P.y - 36 - M, down = bot - M - (P.y + 36), low = P.y <= c0.y + 8, pref = low ? down : up, other = low ? up : down, flip = pref < 170 && other > pref * 1.15 || other > pref * 1.6;
+    zone = (low ? flip : !flip) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down};
+  }
+  return {W, H, Hh, land, M, P, c0, ru, zone, bot};
+}
+
+// ---------- double and triple: the touched segment itself lifts out of the board ----------
+// One strike = one note = the piece jumps one notch bigger and the number written on it changes (2 strikes for a double, 3 for a triple, on the clock of cx.strike).
+// Then it holds, goes back into its socket with a clack, and the wires around it twang once. The empty socket shows while it is away.
+// Level 1: small hop beside the socket. 2: bigger, still the segment's colour. 3: upright plate in the player's colour in the free half. 4: wide plate, the whole ring heaves behind it.
+// A: first strike (ms), H: length of one hop, ov: overshoot, rt: flight back, vib: time left after the clack, dep: thickness (px), f0: size of the first strike (of the last), g0: how far it has travelled at the first strike
+const LV = {
+  1: {A: 110, H: 150, ov: 1.9, rt: 90,  vib: 90,  dep: 4,  f0: .74, g0: 1,   ds: 1, tw: .12, wr: .3},
+  2: {A: 120, H: 170, ov: 1.7, rt: 110, vib: 170, dep: 6,  f0: .62, g0: .55, ds: 1.2, tw: .33, wr: .52},
+  3: {A: 150, H: 190, ov: 1.3, rt: 140, vib: 250, dep: 9, f0: .5,  g0: .45, ds: 1.2,  tw: .6,  wr: .72},
+  4: {A: 190, H: 220, ov: 1.0, rt: 170, vib: 380, dep: 12, f0: .42, g0: .35, ds: 1.2,  tw: .86, wr: 1}
+};
+function hit(cx) {
+  const L = cx.force.level, K = LV[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
+  const {vis, c0, u} = placement(cx), G = segPiece(cx.m, cx.n, Math.hypot(cx.x, cx.y)), wire = wireOf(G), Z = zoneOf(cx, c0, u), {W, land, M, P, zone, bot} = Z;
+  const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
+  const mine = vis ? cx.darts.find(d => Math.abs(d.x - cx.x) < .5 && Math.abs(d.y - cx.y) < .5) : null, real = !!mine;
+  const Wref = land ? zone.w : W - 2 * M, Cs = {x: c0.x + u * G.C.x, y: c0.y + u * G.C.y}, r2 = twm('00', 100) / 100;
+  // ----- sizes. F = font size of the total at the last strike. The four levels hang on F4, so that a tight half never makes force 4 smaller than force 3
+  const Fl = lv => clamp(Wref * [.052, .066, .088, .105][lv - 1], 18, 46), lineH = lv => line ? Fl(lv) * 1.12 : 0, ds = lv => LV[lv].ds * u;
+  const HK = 1.02, sp = lv => 2.3 * LV[lv].dep;                                 // plate height per font size; room kept for the shadow
+  const room = (F, Wp, lv) => (Wp - F * r2) / 2 >= 50 * ds(lv) + 22;          // the dart fits in the plate's margin
+  const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // else it stands on the top edge and rises above it
+  let F4 = Math.min(Wref * .86 / r2, (zone.h - M - sp(4) - lineH(4) - (line ? 10 : 0)) / HK);
+  const Wp4 = Wref * .96; let top4 = !room(F4, Wp4, 4);
+  if (top4) F4 = Math.min(F4, (zone.h - M - sp(4) - lineH(4) - (line ? 10 : 0) - rise(4)) / HK);
+  let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr));
+  let Wp = L === 4 ? Wp4 : L === 3 ? Math.min(Wref * .96, Math.max(Wref * .8, F * r2 / .72)) : F * r2 / (L === 2 ? .72 : .7), Hp = HK * F;
+  if (G.disc) { const D = Math.min(Hp, Wp); Wp = Hp = D; F = D * .66 / r2; }
+  const topMode = L >= 3 && (L === 4 ? top4 : !room(F, Wp, 3));
+  if (window.__dbg) console.error('DBG', JSON.stringify({L, F, F4, Wp, Hp, zone, topMode, Wref, bot, r2, u, P}));
+  // ----- where it ends up
+  let dest;
+  const lineAbove = L <= 2 && P.y > c0.y + 8;
+  if (L >= 3) {
+    const gh = (topMode ? rise(L) : 0) + Hp + (line ? 10 + lineH(L) : 0), y0 = zone.y + (zone.h - sp(L) - gh) / 2 + (topMode ? rise(L) : 0);
+    dest = {x: land ? zone.x + zone.w / 2 : W / 2, y: y0 + Hp / 2};
+  } else {
+    let vx = c0.x - P.x, vy = c0.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 4) { vx = 0; vy = -1; } else { vx /= vl; vy /= vl; }
+    const off = L === 1 ? (Math.abs(vx) * Wp / 2 + Math.abs(vy) * Hp / 2) * .85 : Math.abs(vx) * Wp / 2 + Math.abs(vy) * Hp / 2 + 14 + (G.disc ? 8 * u : 0), lh = line ? lineH(L) + 6 : 0;
+    dest = {x: clamp(Cs.x + vx * off, M + Wp / 2, W - M - Wp / 2), y: clamp(Cs.y + vy * off, M + Hp / 2 + (lineAbove ? lh : 0), bot - M - Hp / 2 - (lineAbove ? 0 : lh))};
+  }
+  // ----- the stages: one per strike, each a notch bigger and nearer to the destination
+  const fr = k => n > 1 ? k / (n - 1) : 1, f = k => lerp(K.f0, 1, fr(k)), gk = k => lerp(K.g0, 1, fr(k));
+  const stage = Array.from({length: n}, (_, k) => ({x: lerp(Cs.x, dest.x, gk(k)), y: lerp(Cs.y, dest.y, gk(k)), w: Wp * f(k), h: Hp * f(k), r: (k + 1) / n, d: K.dep * lerp(.55, 1, fr(k)), e: (k + 1) / n}));
+  const base = {x: Cs.x, y: Cs.y, w: G.chord * u, h: G.hu * u, r: 0, d: 0, e: 0};
+  const ts = cx.strike(n, L, {at: K.A}), tSlam = len - K.vib, tRet = tSlam - K.rt, flipK = L === 3 ? n - 1 : L === 4 ? Math.min(1, n - 1) : 99;
+  const hop = (t, k) => prog(t, ts[k] - .45 * K.H, ts[k] + .55 * K.H);
+  const stateAt = t => {
+    const s = {...base}; let prev = base, bump = 0;
+    stage.forEach((st, k) => { const p = hop(t, k), e = eB(p, K.ov); for (const q of ['x', 'y', 'w', 'h', 'r', 'd', 'e']) s[q] += (st[q] - prev[q]) * e; prev = st; bump += Math.sin(Math.PI * p); });
+    s.d += K.dep * .5 * bump;
+    const ret = eInP(prog(t, tRet, tSlam)); if (ret > 0) for (const q of ['x', 'y', 'w', 'h', 'r', 'd', 'e']) s[q] = lerp(s[q], base[q], ret);
+    s.ret = ret; return s;
+  };
+  // the dart rides on the piece; on a plate it moves to its margin (or its top edge)
+  const dsE = ds(L), tipAt = (() => {
+    if (L < 3) return null;
+    const sxF = Wp / G.chord, syF = Hp / G.hu, dx = topMode ? -.3 * Wp : -(Wp / 2 - 24), dy = topMode ? -Hp / 2 + 1.8 * syF : Hp / 2 - 40, xt = dx / sxF, yt = dy / syF, c = Math.cos(G.psi0), s = Math.sin(G.psi0);
+    return {x: G.C.x + xt * c - yt * s, y: G.C.y + xt * s + yt * c};
+  })();
+  // ----- the ring that heaves behind a force 4: from the touched piece both ways round, one by one
+  const kr = G.disc || cx.m === 2 ? 3 : 1, tW = ts[n - 1], i0 = G.i < 0 ? 0 : G.i;
+  const waveAt = j => { const dd = Math.min((j - i0 + 20) % 20, (i0 - j + 20) % 20); return tW + 30 + dd * 34; };
+  // ----- sounds and hand-over
+  const sd = cx.snd;
+  sd.noise({at: tSlam, dur: 40, f: 2200, q: 2.4, vol: .12 + .04 * L}); sd.tone({at: tSlam, f: 160, to: 70, dur: 110, vol: .16 + .06 * L});
+  if (L === 4) for (let j = 1; j <= 4; j++) sd.noise({at: tW + 60 + j * 120, dur: 30, f: 1500 + j * 450, q: 2, vol: .09});
+  cx.at(tSlam, () => { if (L >= 3) cx.vibrate([20]); });
+  if (real && m) { cx.style(mine.el, {visibility: 'hidden'}); cx.at(tSlam, () => cx.style(mine.el, {visibility: 'visible'})); }
+  const lineS = Fl(L);
+  cx.canvas((g, t) => {
+    const sh = shake(t, real && m), s = m ? stateAt(t) : {...stage[n - 1], ret: 0}, vs = L >= 3 ? [.38, .55][L - 3] : 0;
+    const veil = m ? vs * eOut(prog(t, ts[0] - 40, ts[0] + 160)) * (1 - s.ret) : vs * (t > ts[0] && t < tRet ? 1 : 0), fade = m ? 1 : (t < ts[0] ? 0 : t < ts[0] + 120 ? prog(t, ts[0], ts[0] + 120) : t > tRet ? 1 - prog(t, tRet, tRet + 120) : 1);
+    if (!vis) padBoard(g, c0, u, rimCol, eOut(prog(t, 0, 200)) * (1 - prog(t, len - 150, len)));
+    // ----- anchored to the board
+    g.save(); g.translate(c0.x + sh.x, c0.y + sh.y); g.rotate(sh.r); g.scale(u, u);
+    if (veil > .005) { g.fillStyle = `rgba(4,6,10,${veil})`; g.beginPath(); g.arc(0, 0, R.rim + 3, 0, TAU); g.fill(); }
+    if (L === 4 && m) for (let j = 0; j < 20; j++) {   // the ring heaves
+      const p = prog(t, waveAt(j), waveAt(j) + 300), lam = p <= 0 || p >= 1 ? 0 : p < .3 ? eOut(p / .3) : 1 - eIO((p - .3) / .7); if (lam < .01 || j === G.i && kr === G.k) continue;
+      const q = board().q[j], pc = q.pieces[kr], rc = (pc.r1 + pc.r2) / 2, cxm = rc * Math.cos(q.am), cym = rc * Math.sin(q.am);
+      g.save(); g.fillStyle = '#03050a'; g.fill(pc.path); g.restore();
+      g.save(); g.translate(cxm + Math.cos(q.am) * 4 * lam, cym + Math.sin(q.am) * 4 * lam); const k = 1 + .2 * lam; g.scale(k, k); g.translate(-cxm, -cym);
+      g.save(); g.translate(2.4 * lam, 3.6 * lam); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(pc.path); g.restore();
+      slab(g, pc.path, 5 * lam, darker(pc.fill, .62)); g.fillStyle = mix(pc.fill, '#ffffff', .22 * lam); g.fill(pc.path); g.strokeStyle = PAPER; g.lineWidth = 1.5; g.globalAlpha = .9 * lam; g.stroke(pc.path); g.restore();
+    }
+    if (m && t < tSlam + 8) drawHole(g, G, wire);
+    if (m && t >= tSlam) { const tau = t - tSlam, a = [1.4, 1.8, 2.4, 3.2][L - 1] * Math.exp(-tau / 70) * Math.cos(tau * .1); if (tau < K.vib) twang(g, G, a); }
+    g.restore();
+    // ----- the piece
+    if (t < tSlam || !m) {
+      const last = Math.max(-1, ...ts.map((x, k) => t >= x ? k : -1));
+      const pk = m ? eOut(prog(t, 0, ts[0] - .45 * K.H)) * (1 - eIO(prog(t, ts[0] - .45 * K.H, ts[0] - .2 * K.H))) : 0;
+      const face = (last >= flipK && s.ret < .4) ? pal.c : G.fill, flipped = face === pal.c;
+      const sxk = s.w / G.chord, syk = s.h / G.hu, psi = lerp(G.psi0, 0, s.r);
+      const map = drawSeg(g, G, {x: s.x + sh.x * (1 - hop(t, 0)), y: s.y + sh.y * (1 - hop(t, 0)), psi, sx: sxk, sy: syk, depth: s.d, col: face, press: pk, a: fade});
+      // the dart
+      if (real && m) {
+        const e = s.e, b = tipAt ? {x: lerp(cx.x, tipAt.x, e), y: lerp(cx.y, tipAt.y, e)} : {x: cx.x, y: cx.y}, q = map(b.x, b.y), dsc = lerp(u, dsE, e);
+        g.save(); g.globalAlpha *= fade; g.translate(q.x, q.y); g.scale(dsc, dsc); drawDart(g, 0, 0, pal.c, {rot: wobble(t, m) * (1 - e)}); g.restore();
+      }
+      // the total
+      if (last >= 0 && s.ret < .5) {
+        const Fk = F * s.w / Wp, p = t - ts[last], sc = m ? lerp(1.3, 1, eOut5(prog(p, 0, 130))) : 1, a = fade * (1 - prog(s.ret, .2, .5));
+        txt(g, String(tot[last]), s.x, s.y + Fk * .02, Fk, flipped ? {fill: pal.i, sc, a} : {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a});
+      }
+      // the one line of text
+      if (line && last >= 0 && s.ret < .3) {
+        const q = prog(t - ts[n - 1], 0, 120), fs = fitInk(g, line, W - 2 * M, lineS), yy = L >= 3 ? dest.y + Hp / 2 + 10 + lineH(L) / 2 : lineAbove ? dest.y - Hp / 2 - 6 - lineH(L) / 2 : dest.y + Hp / 2 + 6 + lineH(L) / 2;
+        const lx = clamp(dest.x, M + fs * tw(g, line, 100) / 100 / 2, W - M - fs * tw(g, line, 100) / 100 / 2);
+        if (q > 0) txt(g, line, lx, yy, fs, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * (1 - prog(s.ret, .1, .3))});
+      }
+    }
+  });
+  cx.done(len);
+}
+
+PACKS.a = {name: 'Cible', s180, tense, win, lead, double: hit, triple: hit};
 })();
