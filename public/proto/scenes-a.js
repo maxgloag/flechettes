@@ -316,7 +316,7 @@ function tense(cx) {
   const play = (el, a, b, extra = {}) => { el.style.transform = b; if (m) cx.anim(el, [{transform: a, ...extra.from}, {transform: b, ...extra.to}], {duration: extra.dur ?? DUR, easing: extra.ease ?? ease}); };
   const fade = (el, a0, a1, dur, delay = 0) => { el.setAttribute('opacity', a1); if (m) cx.anim(el, [{opacity: a0}, {opacity: a1}], {duration: dur, delay, fill: 'backwards', easing: 'ease-out'}); else cx.anim(el, [{opacity: 0}, {opacity: a1}], {duration: 160, fill: 'backwards'}); };
   // 1. everything sinks: a dark disc over the whole board
-  fade(mk('circle', {r: 216, fill: '#05070a'}, ov), 0, .78, 460);
+  fade(mk('circle', {r: 216, fill: '#05070a'}, ov), 0, .45, 460);   // the player still has to touch this board: it stays readable
   // 2. the number plate behind the label is repainted (hides the real label), the socket is dark
   if (plateD) mk('path', {d: plateD, fill: BACK}, ov);
   fade(mk('path', {d, fill: '#05070a', 'fill-rule': 'evenodd'}, ov), 0, .95, 220);

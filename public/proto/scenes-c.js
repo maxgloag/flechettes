@@ -322,12 +322,12 @@ function plateText(lines, box, o = {}) {
   const cells = lines.map((ln, r) => { const w = (measure(ln) + 2 * pad) * fs; return {ch: ln, fs, x: box.x + (box.w - w) / 2, y: box.y + (box.h - th) / 2 + r * (h + gp), w, h, row: r}; });
   return {cells, fs, h, th, tw: em * fs, plates: true};
 }
-// The block turns: blank, two scrambled versions of the text, then the text. One plate after the other.
+// The block turns: blank, one scrambled version of the text (none on a long line, where it reads as a bug), then the text. One plate after the other.
 function spinPlates(cells, t0, o = {}) {
   const step = o.step ?? 64, gap = o.gap ?? 150;
   cells.forEach((c, i) => {
     const scr2 = j => [...c.ch].map((ch, k) => ch === ' ' || ch === '-' ? ch : LET[hash((i + 1) * 977 + j * 131 + k * 17 + (o.seed ?? 0)) % 26]).join('');
-    c.seq = [' ', scr2(1), scr2(2), c.ch]; c.t0 = t0 + i * gap; c.step = step; c.end = c.t0 + 3 * step;
+    c.seq = c.ch.length > 10 ? [' ', c.ch] : [' ', scr2(1), c.ch]; c.t0 = t0 + i * gap; c.step = step; c.end = c.t0 + (c.seq.length - 1) * step;
   });
   return Math.max(...cells.map(c => c.end));
 }
