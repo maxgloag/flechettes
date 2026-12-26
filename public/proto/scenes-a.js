@@ -668,7 +668,7 @@ const LV = {
   1: {A: 110, H: 150, ov: 1.9, rt: 90,  vib: 90,  dep: 4,  f0: .74, g0: 1,   ds: 1, tw: .12, wr: .3},
   2: {A: 120, H: 170, ov: 1.7, rt: 110, vib: 170, dep: 6,  f0: .62, g0: .55, ds: 1.2, tw: .33, wr: .52},
   3: {A: 150, H: 190, ov: 1.3, rt: 140, vib: 250, dep: 9, f0: .5,  g0: .45, ds: 1.2,  tw: .6,  wr: .72},
-  4: {A: 190, H: 220, ov: 1.0, rt: 170, vib: 380, dep: 12, f0: .42, g0: .35, ds: 1.2,  tw: .86, wr: 1}
+  4: {A: 190, H: 220, ov: 1.0, rt: 170, vib: 380, dep: 12, f0: .42, g0: .35, ds: 1,  tw: .86, wr: 1}
 };
 function hit(cx) {
   const L = cx.force.level, K = LV[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
@@ -679,7 +679,7 @@ function hit(cx) {
   const Wref = land ? zone.w : W - 2 * M, Cs = {x: c0.x + u * G.C.x, y: c0.y + u * G.C.y}, r2 = twm('00', 100) / 100;
   const rr = Math.max(...tot.map(s => twm(String(s), 100) / 100)) + .09;       // widest total per unit of font size, outline included
   // ----- sizes. F = font size of the total at the last strike. The four levels hang on F4, so that a tight half never makes force 4 smaller than force 3
-  const Fl = lv => clamp(Wref * [.052, .066, .08, .09][lv - 1], 18, 36), lineH = lv => line ? Fl(lv) * 1.12 : 0, lg = 5, ds = lv => LV[lv].ds * u;
+  const Fl = lv => clamp(Wref * [.052, .066, .08, .085][lv - 1], 18, 36), lineH = lv => line ? Fl(lv) * 1.12 : 0, lg = 3, ds = lv => LV[lv].ds * u;
   const HK = lv => G.disc || lv < 4 ? 1.02 : .84, sp = lv => 2.3 * LV[lv].dep;  // plate height per font size (force 4 hugs its number); room kept for the shadow
   const below = lv => Math.max(line ? lg + lineH(lv) : 0, sp(lv));              // under the plate: the line, or the room of its shadow (the line is written over it)
   const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // dart on the top edge: it rises above it
@@ -688,7 +688,7 @@ function hit(cx) {
   const laneOf = (w, h, dd) => { const tx = -hw(w, .9) + 10; return {tx, ty: .4 * h, dr: tx + 48 * dd + 4, xr: hw(w, .9) - 5}; };
   const laneF = (w, dd) => { const l = laneOf(w, 0, dd); return Math.max(0, (l.xr - l.dr) / rr); };
   const Fmax = (lv, tm) => {
-    const Fh = (zone.h - below(lv) - (tm ? rise(lv) : 0)) / HK(lv), Wc = Wref * .98;
+    const Fh = (zone.h - below(lv) - (tm ? rise(lv) : 0)) / HK(lv), Wc = Wref;
     if (G.disc) return Math.min(Fh, Wref * .86 / r2);
     return Math.min(Fh, tm || !real ? Wc * .9 / rr : laneF(Wc, ds(lv)));
   };
@@ -696,7 +696,7 @@ function hit(cx) {
   const F4 = Fmax(4, tm);
   let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr)); if (L === 3) F = Math.min(F, Math.max(18, Fmax(3, tm)));
   let Wp, Hp = HK(L) * F;
-  if (L === 4) Wp = Wref * .98;
+  if (L === 4) Wp = Wref;
   else if (L === 3) { Wp = lane ? Wref * .98 : Math.min(Wref * .96, Math.max(Wref * .74, F * rr / .72)); if (lane) for (let w = Wref * .66; w <= Wref * .98; w += 3) if (laneF(w, ds(3)) >= F) { Wp = w; break; } }
   else Wp = F * r2 / (L === 2 ? .72 : .7);
   if (G.disc) { const D = Math.min(Hp, Wp); Wp = Hp = D; F = D * .66 / r2; }
@@ -709,7 +709,7 @@ function hit(cx) {
   } else {
     let vx = c0.x - P.x, vy = c0.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 4) { vx = 0; vy = -1; } else { vx /= vl; vy /= vl; }
     const lh = line ? lineH(L) + 6 : 0, place = (ax, ay) => {
-      const off = L === 1 ? (Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2) * .85 : Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2 + 14 + (G.disc ? 8 * u : 0);
+      const off = L === 1 ? (Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2) * (vr ? 1.9 : .85) : Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2 + 14 + (G.disc ? 8 * u : 0);
       return {x: clamp(Cs.x + ax * off, M + Wp / 2, W - M - Wp / 2), y: clamp(Cs.y + ay * off, M + Hp / 2 + (lineAbove ? lh : 0), bot - M - Hp / 2 - (lineAbove ? 0 : lh))};
     };
     if (vr) { const a = place(-vy, vx), b = place(vy, -vx); dest = Math.hypot(a.x - Cs.x, a.y - Cs.y) >= Math.hypot(b.x - Cs.x, b.y - Cs.y) ? a : b; }   // sideways, towards the side with more room
@@ -728,6 +728,10 @@ function hit(cx) {
     const s = {...base}; let prev = base, bump = 0;
     stage.forEach((st, k) => { const p = hop(t, k), e = eB(p, K.ov); for (const q of KEYS) s[q] += (st[q] - prev[q]) * e; prev = st; bump += Math.sin(Math.PI * p); });
     s.d += K.dep * .5 * bump;
+    if (L >= 3) {   // the overshoot of a hop never takes a plate across the edge of its zone (and so of the screen)
+      const cw = hop(t, 0), w = Math.min(s.w, zone.w), h = Math.min(s.h, zone.h);   // (faded in with the first hop, the plate starts on its segment)
+      s.x = lerp(s.x, clamp(s.x, zone.x + w / 2, zone.x + zone.w - w / 2), cw); s.y = lerp(s.y, clamp(s.y, zone.y + h / 2, zone.y + zone.h - h / 2), cw); s.w = lerp(s.w, w, cw); s.h = lerp(s.h, h, cw);
+    }
     const ret = eInP(prog(t, tRet, tSlam)); if (ret > 0) for (const q of KEYS) s[q] = lerp(s[q], base[q], ret);
     s.ret = ret; return s;
   };
@@ -799,7 +803,7 @@ function hit(cx) {
       }
     }
   });
-  if (cx.dbg !== false) console.error('DBGHIT ' + JSON.stringify({L, seg: cx.m + '/' + cx.n, F: Math.round(F), Wp: Math.round(Wp), Hp: Math.round(Hp), zh: Math.round(zone.h), tm, lane, vr}));
+  if (cx.dbg !== false) console.error('DBGHIT ' + JSON.stringify({L, seg: cx.m + '/' + cx.n, F: Math.round(F), Wp: Math.round(Wp), Hp: Math.round(Hp), zh: Math.round(zone.h), tm: !!tm, lane, vr}));
   cx.done(len);
 }
 
