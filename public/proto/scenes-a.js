@@ -416,163 +416,170 @@ function lead(cx) {
 }
 const svgVisible = cx => cx.svg.getBoundingClientRect().width > 0;
 
-// ---------- win: the planted double becomes the winner's plate ----------
-const seeded = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const norm180 = a => { a %= TAU; return a > Math.PI ? a - TAU : a <= -Math.PI ? a + TAU : a; };
+// ---------- win: three forces, one winning piece ----------
+// 1 simple: the board comes unhooked and falls in one block, the winning piece stays, then sits on a dark stage; the colour is a band.
+// 2 fine: the board breaks into its pieces; half of the screen takes the player's colour.
+// 3 huge: the impact throws the pieces at the screen, a few huge ones pass in front, and the winning piece comes at us until it fills the screen in the player's colour.
+// The piece leaves for its place as soon as the board gives way: nothing waits.
+const seeded = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+const WT = {1: {rel: 200, a: 160, b: 680, hold: 2900}, 2: {rel: 150, a: 100, b: 640, hold: 3000}, 3: {rel: 120, a: 200, b: 760, hold: 3200}};
 function win(cx) {
-  const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase();
-  const {vis, c0, u} = placement(cx), B = board(), rnd = seeded(11);
-  const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
+  const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase(), FL = clamp(Math.round(cx.force?.level) || 1, 1, 3), T = WT[FL];
+  const call = String(cx.call || 'Game shot').toUpperCase(), line = String(cx.force?.line || '').toUpperCase(), GL = 'GAGNE LA MANCHE';
+  const {vis, c0, u} = placement(cx), B = board(), rnd = seeded(11 + FL), rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
   const real = cx.darts.length > 0, darts = cx.darts.map(d => ({x: d.x, y: d.y}));
   const fin = cx.finish ?? (cx.last ? {m: cx.last.m, n: cx.last.n} : {m: 2, n: 20});
   cx.summit(); cx.style(cx.svg, {visibility: 'hidden'});
-  // --- the plate piece
-  const lastD = real ? darts[darts.length - 1] : null;
-  let plate;
-  if (fin.n === 25) { const r = fin.m === 2 ? R.bull : R.obull, p = new Path2D(DISC(r)); plate = {i: -1, path: p, fill: fin.m === 2 ? '#d0262f' : '#14894e', C: {x: 0, y: 0}, psi0: 0, chord: 2 * r, hu: 2 * r, disc: r, ytop: x => -Math.sqrt(Math.max(0, r * r - x * x))}; }
-  else {
-    const i = Math.max(0, ORDER.indexOf(fin.n)), q = B.q[i], rr = lastD ? Math.hypot(lastD.x, lastD.y) : R.dIn;
-    const k = fin.m === 3 ? 1 : fin.m === 2 ? 3 : rr < R.tIn ? 0 : 2, p = q.pieces[k], rc = (p.r1 + p.r2) / 2;
-    plate = {i, k, path: p.path, fill: p.fill, C: {x: rc * Math.cos(q.am), y: rc * Math.sin(q.am)}, psi0: norm180(q.am + Math.PI / 2), chord: 2 * p.r2 * Math.sin(9 * RAD), hu: p.r2 - p.r1 * Math.cos(9 * RAD), ytop: x => -(Math.sqrt(p.r2 * p.r2 - x * x) - rc)};
-  }
-  // --- the other pieces: 79 wedges' pieces, the hub, the rim block (rim, back disc, numbers)
+  const lastD = real ? darts[darts.length - 1] : null, G = segPiece(fin.m, fin.n, lastD ? Math.hypot(lastD.x, lastD.y) : R.dIn);
+  // --- the other pieces: 79 pieces, the hub, the rim block (rim, back disc, numbers)
   const parts = [];
   B.q.forEach(q => q.pieces.forEach(p => {
-    if (q.i === plate.i && p.k === plate.k) return;
-    const rc = (p.r1 + p.r2) / 2; parts.push({path: p.path, fill: p.fill, C: {x: rc * Math.cos(q.am), y: rc * Math.sin(q.am)}, key: q.i * 4 + p.k, rad: 48, wire: true});
+    if (q.i === G.i && p.k === G.k) return;
+    const rc = (p.r1 + p.r2) / 2; parts.push({path: p.path, fill: p.fill, C: {x: rc * Math.cos(q.am), y: rc * Math.sin(q.am)}, key: q.i * 4 + p.k, rad: 48});
   }));
   const hub = {hub: true, C: {x: 0, y: 0}, key: -1, rad: 26}, rim = {rim: true, C: {x: 0, y: 0}, key: -2, rad: 216};
   parts.push(hub, rim);
-  const rel0 = 250, G = 3300;
+  const rel0 = T.rel, G2 = 3800, G3 = 1100;
+  const bigs = new Set(); if (FL === 3) { const cand = parts.filter(p => !p.rim && !p.hub && Math.hypot(p.C.x, p.C.y) > 25 && Math.hypot(p.C.x, p.C.y) < 150); for (let k = 0; k < 7 && cand.length; k++) bigs.add(cand.splice(Math.floor(rnd() * cand.length), 1)[0]); }
   parts.forEach(p => {
-    const rim_ = p.rim;
-    p.d = rim_ ? 330 : rnd() * 230 + Math.max(0, 60 - Math.abs(p.C.y)) * .2;
-    p.vx = rim_ ? 70 : (rnd() - .5) * 300 + p.C.x * u * .4; p.vy = rim_ ? -60 : -(rnd() * 240 + 20) + (p.C.y > 0 ? 120 : 0); p.w = rim_ ? 1.3 : (rnd() - .5) * 7;
+    const r_ = p.rim;
+    p.d = FL === 3 ? rnd() * 70 : r_ ? 170 : rnd() * 130 + Math.max(0, 60 - Math.abs(p.C.y)) * .2;
+    p.vx = r_ ? 70 : (rnd() - .5) * 300 + p.C.x * u * .4; p.vy = r_ ? -60 : -(rnd() * 240 + 20) + (p.C.y > 0 ? 120 : 0); p.w = r_ ? 1.3 : (rnd() - .5) * 7;
+    p.zv = r_ ? 1.6 : bigs.has(p) ? 7 + rnd() * 4 : 1.6 + rnd() * 2.2; p.big = bigs.has(p);
   });
-  const order = [rim, ...parts.filter(p => p !== rim).sort((a, b) => b.C.y - a.C.y)];   // the rim is at the back; the upper pieces are drawn last: they fall in front
+  const order = [rim, ...parts.filter(p => p !== rim).sort((a, b) => b.C.y - a.C.y)];
   // darts ride with their piece
   const att = new Map(); let plateDart = null;
   darts.forEach((d, idx) => {
-    const last = real && idx === darts.length - 1, pc = pieceOf(d.x, d.y);
-    if (last) { plateDart = d; return; }
-    const tgt = pc.hub ? hub : pc.out ? rim : parts.find(p => p.key === pc.i * 4 + pc.k); if (!tgt) return;
+    if (real && idx === darts.length - 1) { plateDart = d; return; }
+    const pc = pieceOf(d.x, d.y), tgt = pc.hub ? hub : pc.out ? rim : parts.find(p => p.key === pc.i * 4 + pc.k); if (!tgt) return;
     (att.get(tgt) ?? att.set(tgt, []).get(tgt)).push(d);
   });
-  const dartPos = lastD ?? {x: plate.C.x, y: plate.C.y};
-
+  // --- the screen: sizes of the plate and of every text, decided once
+  const W = cx.W, Hh = cx.H - barH(), land = W > Hh * 1.15, fitM = (s, maxW, maxS) => Math.min(maxS, maxW / (twm(s, 100) / 100)), fitI = (s, maxW, maxS, sw = .09) => Math.min(maxS, maxW / (twm(s, 100) / 100 + sw));
+  const stack = (items, y0, y1) => { const tot = items.reduce((a, b) => a + b.h, 0); let y = y0 + (y1 - y0 - tot) / 2; return items.map(it => { const c = y + it.h / 2; y += it.h; return c; }); };
+  const mk = (wmax, hmax) => { if (G.disc) { const D = Math.min(wmax, hmax); return {w: D, h: D, sx: D / G.chord, sy: D / G.hu}; } const sx = wmax / G.chord, sy = Math.min(sx * 1.3, hmax / G.hu); return {w: wmax, h: G.hu * sy, sx, sy}; };
+  const gap = Hh * .03, colX = land ? W * .755 : W / 2, colW = land ? W * .45 : W * .92;
+  const callS = fitM(call, colW * .8, Hh * (land ? .08 : .05)), subS = fitI(GL, colW, Hh * (land ? .11 : .075)), lineS = line ? fitM(line, colW, Hh * (land ? .075 : .05)) : 0;
+  let pl, nameS, nameY = 0, callY, subY, lineY, bandH = 0, tip, halfRect = null, dsE = u * 1.4;
+  const topTip = () => { const xt = -.3 * G.chord; return {xt, yt: G.ytop(xt) + 1.8}; };
+  if (FL === 1) {
+    pl = mk(land ? Math.min(W * .44, Hh * 1.3) : W * .8, Hh * (land ? .5 : .27)); nameS = fitM(name, pl.w * .86, pl.h * .56 / CAP); bandH = subS * (CAP + .5);
+    const rise = Math.max(0, 61 * dsE - 1.8 * pl.sy);
+    if (land) { const ys = stack([{h: callS * 1.2}, {h: gap * 2}, {h: bandH}, {h: gap * 2}, {h: lineS * 1.2}], 0, Hh); callY = ys[0]; subY = ys[2]; lineY = ys[4]; pl.cx = W * .26; pl.cy = (Hh + rise) / 2; }
+    else { const ys = stack([{h: callS * 1.2}, {h: gap}, {h: rise}, {h: pl.h}, {h: gap * 1.6}, {h: bandH}, {h: gap}, {h: lineS * 1.2}], 0, Hh); callY = ys[0]; pl.cy = ys[3]; subY = ys[5]; lineY = ys[7]; pl.cx = W / 2; }
+    nameY = pl.cy; const t0 = topTip(); tip = {xt: t0.xt, yt: t0.yt};
+  } else if (FL === 2) {
+    const half = land ? {x: W * .5, y: 0, w: W * .5, h: Hh} : {x: 0, y: Hh * .5, w: W, h: Hh * .5}; halfRect = half;
+    nameS = fitM(name, colW, Hh * (land ? .3 : .17) / CAP);
+    if (land) { pl = mk(W * .36, Hh * .55); const rise = Math.max(0, 61 * dsE - 1.8 * pl.sy); pl.cx = W * .25; pl.cy = (Hh + rise) / 2; const ys = stack([{h: callS * 1.2}, {h: gap}, {h: nameS * (CAP + .3)}, {h: gap}, {h: subS * 1.2}, {h: gap}, {h: lineS * 1.2}], 0, Hh); callY = ys[0]; nameY = ys[2]; subY = ys[4]; lineY = ys[6]; }
+    else {
+      pl = mk(W * .7, Hh * .2); const rise = Math.max(0, 61 * dsE - 1.8 * pl.sy), y1 = Hh * .5, ys = stack([{h: callS * 1.2}, {h: gap}, {h: rise}, {h: pl.h}], 0, y1); callY = ys[0]; pl.cx = W / 2; pl.cy = ys[3];
+      const yb = stack([{h: nameS * (CAP + .25)}, {h: gap}, {h: subS * 1.2}, {h: gap * .6}, {h: lineS * 1.2}], y1, Hh); nameY = yb[0]; subY = yb[2]; lineY = yb[4];
+    }
+    const t0 = topTip(); tip = {xt: t0.xt, yt: t0.yt};
+  } else {
+    pl = {w: W * 1.2, h: 0, sx: 0, sy: 0, cx: W / 2, cy: Hh / 2}; pl.sx = pl.w / G.chord; pl.sy = Hh * 1.45 / G.hu; pl.h = G.hu * pl.sy;
+    nameS = fitM(name, colW * 1.02, Hh * (land ? .34 : .22) / CAP);
+    if (land) { const ys = stack([{h: callS * 1.2}, {h: gap}, {h: nameS * (CAP + .3)}, {h: gap}, {h: subS * 1.2}, {h: gap}, {h: lineS * 1.2}], 0, Hh); callY = ys[0]; nameY = ys[2]; subY = ys[4]; lineY = ys[6]; dsE = Hh * .36 / 61; tip = {sx: W * .2, sy: Hh * .82}; }
+    else { const DR = Hh * .3, ys = stack([{h: callS * 1.2}, {h: gap}, {h: DR}, {h: nameS * (CAP + .25)}, {h: gap}, {h: subS * 1.2}, {h: gap * .6}, {h: lineS * 1.2}], 0, Hh); callY = ys[0]; nameY = ys[3]; subY = ys[5]; lineY = ys[7]; dsE = DR / 61; tip = {sx: W * .3, sy: ys[2] + DR / 2}; }
+    dsE = Math.min(dsE, 3.6);
+    if (tip.sx != null) { tip.xt = (tip.sx - pl.cx) / pl.sx; tip.yt = (tip.sy - pl.cy) / pl.sy; }
+  }
+  const cs = Math.cos(G.psi0), sn = Math.sin(G.psi0), endB = {x: G.C.x + tip.xt * cs - tip.yt * sn, y: G.C.y + tip.xt * sn + tip.yt * cs}, Pend = {x: pl.cx, y: pl.cy};
+  if (window.__dbg) console.error('DBGW', JSON.stringify({W, Hh, H: cx.H, FL, callY, nameY, subY, lineY, nameS, subS, lineS, pl: {cx: pl.cx, cy: pl.cy, w: pl.w, h: pl.h}, dsE}));
   // --- timeline
-  const exitT = p => { for (let t = rel0 + p.d; t < 3000; t += 20) { const tau = (t - rel0 - p.d) / 1000, y = c0.y + p.C.y * u + p.vy * tau + .5 * G * tau * tau; if (y - p.rad * u > cx.H + 40) return t; } return 3000; };
-  // the last pieces are dark and mostly off-screen when exitT says they leave: count the plate as alone a bit earlier
-  const alone = m ? Math.max(...parts.map(exitT)) - 130 : 700;
-  const tc = Math.max(rel0 + 300, alone - 200), piv0 = alone + 250, piv1 = piv0 + 720, nm0 = piv1 + 70, sub0 = nm0 + 300, out0 = nm0 + 1800, ret1 = out0 + 640, tr = ret1 - 30, END = ret1 + 60;   // tc / tr: the plate takes the player's colour / gives it back, in one frame
-
+  const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + T.hold, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
   // --- sounds
-  const sd = cx.snd;
-  sd.tone({f: 120, to: 44, dur: 260, vol: .42}); sd.noise({dur: 100, type: 'lowpass', f: 800, vol: .3});
+  const sd = cx.snd, big = FL === 3 ? 1.35 : 1;
+  sd.tone({f: 120, to: 44, dur: 260, vol: .42 * big}); sd.noise({dur: 100, type: 'lowpass', f: 800, vol: .3 * big});
   if (m) {
-    [0, 90, 170, 260, 380, 520].forEach((o, j) => sd.noise({at: rel0 + 20 + o, dur: 70 + j * 12, f: 700 + (j * 523) % 2300, q: 1.4, vol: .22}));
-    sd.noise({at: rel0 + 450, dur: 340, type: 'lowpass', f: 600, to: 150, vol: .5}); sd.tone({at: rel0 + 450, f: 80, to: 42, dur: 340, vol: .42});
-    sd.noise({at: tc, dur: 50, f: 2200, q: 2.5, vol: .28}); sd.tone({at: tc, f: 170, to: 80, dur: 130, vol: .32}); sd.noise({at: tr, dur: 40, f: 1800, q: 2.5, vol: .16}); sd.tone({at: tr, f: 140, to: 90, dur: 90, vol: .2});
+    [0, 80, 150, 230, 340, 470].forEach((o, j) => sd.noise({at: rel0 + 20 + o, dur: 70 + j * 12, f: 700 + (j * 523) % 2300, q: 1.4, vol: .22}));
+    sd.noise({at: rel0 + 400, dur: 340, type: 'lowpass', f: 600, to: 150, vol: .5}); sd.tone({at: rel0 + 400, f: 80, to: 42, dur: 340, vol: .42});
     sd.noise({at: piv0, dur: 380, f: 300, to: 1800, q: 1, vol: .13});
+    if (FL === 3) { sd.noise({at: tc, dur: 50, f: 2200, q: 2.5, vol: .28}); sd.tone({at: tc, f: 170, to: 80, dur: 130, vol: .32}); }
     sd.tone({at: piv1 - 30, f: 110, to: 52, dur: 300, vol: .42}); sd.noise({at: piv1 - 30, dur: 60, f: 1800, q: 2, vol: .25});
     sd.noise({at: nm0, dur: 50, f: 2800, q: 3, vol: .3}); sd.tone({at: nm0, f: 196, to: 120, dur: 220, vol: .4}); sd.tone({at: nm0, f: 784, dur: 260, type: 'triangle', vol: .13}); sd.tone({at: nm0 + 80, f: 1175, dur: 260, type: 'triangle', vol: .11});
     sd.tone({at: out0 + 520, f: 100, to: 56, dur: 220, vol: .35}); sd.noise({at: out0 + 520, dur: 120, type: 'lowpass', f: 700, vol: .25});
   } else { sd.tone({at: 700, f: 523, dur: 200, type: 'triangle', vol: .15}); sd.tone({at: nm0, f: 784, dur: 260, type: 'triangle', vol: .16}); }
   cx.say(`${cx.names[who]} gagne la manche`); cx.vibrate([30, 40, 70]); cx.at(nm0, () => cx.vibrate(40));
-
-  let L = null, nameS = 0, subS = 0, Pend, sxE, syE, tipT, dsE;
+  const ink = FL === 3 ? pal.i : PAPER, soft = FL === 3 || (FL === 2 && false);
   cx.canvas((g, t) => {
-    const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
-    if (!L) {
-      const Hh = H - barH(), land = W > Hh * 1.15;
-      const wp = land ? Math.min(W * .62, Hh * 1.2) : W * .94;
-      if (plate.disc) sxE = syE = Math.min(wp, Hh * .46) / plate.chord; else { sxE = wp / plate.chord; syE = Math.min(sxE * 1.3, Hh * (land ? .44 : .3) / plate.hu); }
-      const Hp = plate.hu * syE, Wp = plate.chord * sxE;
-      subS = fitInk(g, 'GAGNE LA MANCHE', Wp, Hh * (land ? .15 : .1));
-      const tx = -.3 * plate.chord, ty = plate.ytop(tx) + 1.8; tipT = {x: tx, y: ty};
-      // the group (dart sticking up, plate, line under it) is centred in the free height
-      const need = subS * 2 + 12;
-      dsE = Math.max(1.4, Math.min(Math.max(2.2, Wp / 150), 3.4, (Hh * .94 - Hp - need) / 61));
-      Pend = {x: W / 2, y: Math.max(4, (Hh - (61 * dsE + Hp + need)) / 2) + 61 * dsE + Hp / 2};
-      nameS = fit(g, name, plate.disc ? Wp * .72 : Wp * .86, (plate.disc ? Hp * .3 : Hp * .56) / CAP);
-      L = {Hh, land, Hp, Wp};
-    }
-    const sh = shake(t, real && m);
-    // dark background while the board is gone
-    const bgA = m ? eOut(prog(t, rel0, rel0 + 420)) * (1 - eIO(prog(t, out0 + 260, ret1))) : prog(t, rel0, rel0 + 250) * (1 - prog(t, out0 + 200, ret1));
-    g.fillStyle = `rgba(12,16,22,${bgA})`; g.fillRect(0, 0, W, H);
-    // the board comes back as one block at the end
-    const dyB = m ? (1 - eOut(prog(t, out0, ret1))) * (L.Hh * 1.12) * (t >= out0 ? 1 : 0) : 0;
-    const back = t >= out0;   // before that the parts follow their own physics
-    // --- parts
-    order.forEach(p => {
-      let ox = 0, oy = 0, rot = 0, dark = 0;
-      if (!back) { if (m) { const tau = Math.max(0, t - rel0 - p.d) / 1000; ox = p.vx * tau; oy = p.vy * tau + .5 * G * tau * tau; rot = p.w * tau; dark = .45 * eOut(prog(tau, 0, .45)) * (p.C.y > 0 ? 1 : .55); } else if (t > rel0) { /* reduced motion: pieces fade out */ } }
-      else if (m) oy = dyB;
-      const aP = m ? 1 : (t < out0 ? 1 - prog(t, rel0, rel0 + 300) : prog(t, out0 + 100, out0 + 400));
-      if (aP <= 0) return;
-      const sx = c0.x + p.C.x * u + ox + sh.x, sy = c0.y + p.C.y * u + oy + sh.y;
-      if (sy - p.rad * u > H + 50 || sx + p.rad * u < -50 || sx - p.rad * u > W + 50) return;
-      g.save(); g.globalAlpha *= aP; g.translate(sx, sy); g.rotate(rot + sh.r * (p.rim ? 1 : 0)); g.scale(u, u); g.translate(-p.C.x, -p.C.y);
+    const Wc = g.canvas.clientWidth, Hc = g.canvas.clientHeight, k = FL === 3 ? 2 : 1, s0 = shake(t, real && m), sh = {x: s0.x * k, y: s0.y * k, r: s0.r * k};
+    const bgA = m ? eOut(prog(t, rel0, rel0 + 350)) * (1 - eIO(prog(t, out0 + 260, ret1))) : prog(t, rel0, rel0 + 250) * (1 - prog(t, out0 + 200, ret1));
+    g.fillStyle = `rgba(12,16,22,${bgA})`; g.fillRect(0, 0, Wc, Hc);
+    const back = t >= out0, dyB = m && back ? (1 - eOut(prog(t, out0, ret1))) * (Hc * 1.12) : 0;
+    // --- the parts
+    const fall = Math.max(0, t - rel0 - 150) / 1000, blk = FL === 1 && !back && m ? {a: -.07 * eOut(prog(t, rel0, rel0 + 150)) - .9 * fall * fall, dy: .5 * 2900 * fall * fall} : null;
+    const xf = (p) => {
+      const o = {x: c0.x + p.C.x * u + sh.x, y: c0.y + p.C.y * u + sh.y, rot: p.rim ? sh.r : 0, sc: 1, dark: 0, a: 1, z: 1};
+      if (back) { if (m) o.y += dyB; else o.a = prog(t, out0 + 100, out0 + 400); return o; }
+      if (!m) { o.a = 1 - prog(t, rel0, rel0 + 300); return o; }
+      if (FL === 1) return o;
+      const tau = Math.max(0, t - rel0 - p.d) / 1000;
+      if (FL === 2) { o.x += p.vx * tau; o.y += p.vy * tau + .5 * G2 * tau * tau; o.rot += p.w * tau; o.dark = .45 * eOut(prog(tau, 0, .45)) * (p.C.y > 0 ? 1 : .55); return o; }
+      const z = 1 + p.zv * tau * (1 + 2.2 * tau); o.z = z; o.sc = z; o.x = c0.x + p.C.x * u * z + p.vx * tau * .5 + sh.x; o.y = c0.y + p.C.y * u * z + p.vy * tau * .5 + .5 * G3 * tau * tau + sh.y; o.rot += p.w * tau * .5;
+      o.dark = clamp(.1 + .08 * (z - 1), 0, .65); o.a = p.rim ? 1 - prog(z, 1.2, 2.2) : 1 - prog(z, p.big ? 7 : 4.5, p.big ? 14 : 9); return o;
+    };
+    const paint = (p, o) => {
+      if (o.a <= .01) return; const r = p.rad * u * o.sc;
+      if (!(blk) && (o.y - r > Hc + 60 || o.y + r < -60 || o.x + r < -60 || o.x - r > Wc + 60) && !back) return;
+      g.save(); g.globalAlpha *= o.a; g.translate(o.x, o.y); g.rotate(o.rot); g.scale(u * o.sc, u * o.sc); g.translate(-p.C.x, -p.C.y);
       if (p.rim) { drawBack(g, rimCol); g.font = `800 25px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3efe2'; B.q.forEach(q => g.fillText(q.n, q.lx, q.ly)); }
       else if (p.hub) drawHub(g);
-      else { g.fillStyle = p.fill; g.fill(p.path); g.save(); g.strokeStyle = WIRE; g.lineWidth = 1.1; g.globalAlpha = .85; g.stroke(p.path); g.restore(); if (dark > .01) { g.fillStyle = `rgba(0,0,0,${dark})`; g.fill(p.path); } }
+      else { g.fillStyle = p.fill; g.fill(p.path); g.save(); g.strokeStyle = WIRE; g.lineWidth = 1.1; g.globalAlpha = .85; g.stroke(p.path); g.restore(); if (o.dark > .01) { g.fillStyle = `rgba(0,0,0,${o.dark})`; g.fill(p.path); } }
       (att.get(p) ?? []).forEach(d => drawDart(g, d.x, d.y, pal.c));
       g.restore();
-    });
-    // --- the plate
-    const press = m ? eOut(prog(t, 0, 110)) * (1 - eOut(prog(t, rel0, rel0 + 160))) : 0;
-    const eP = m ? eIO(prog(t, piv0, piv1)) * (1 - (t >= out0 ? eIO(prog(t, out0, ret1)) : 0)) : 0;
-    const lifted = m ? eOut(prog(t, rel0, rel0 + 260)) * (1 - (t >= out0 ? eIO(prog(t, out0, ret1)) : 0)) : 0;
-    const drawPlate = (pe, alpha, tinted) => {
-      const slot = {x: c0.x + u * plate.C.x + sh.x, y: c0.y + u * plate.C.y + sh.y + (t >= out0 ? dyB : 0)};
-      const P = {x: lerp(slot.x, Pend.x, pe), y: lerp(slot.y, Pend.y, pe)}, psi = lerp(plate.psi0, 0, pe), sx = lerp(u, sxE, pe), sy = lerp(u, syE, pe);
-      const col = tinted ? pal.c : plate.fill, pr = 1 - .06 * press - .05 * (t >= tc && t < tc + 110 ? 1 - (t - tc) / 110 : 0);
-      const depth = (lifted * 3.2 * u + pe * Math.min(15, sxE * 2.1)) , dxy = [.58, .82];
-      const xf = () => { g.translate(P.x, P.y); g.rotate(psi); g.scale(sx * pr, sy * pr); g.rotate(-plate.psi0); g.translate(-plate.C.x, -plate.C.y); };
-      g.save(); g.globalAlpha *= alpha;
-      for (let j = Math.ceil(depth); j >= 1; j--) { g.save(); g.translate(dxy[0] * j * depth / Math.ceil(depth), dxy[1] * j * depth / Math.ceil(depth)); xf(); g.fillStyle = darker(col, .62); g.fill(plate.path); g.restore(); }
-      g.save(); xf(); g.fillStyle = col; g.fill(plate.path);
-      g.strokeStyle = pe > .02 ? mix(col, '#ffffff', .5) : WIRE; g.globalAlpha *= pe > .02 ? 1 : .85; g.lineWidth = (pe > .02 ? 2.2 : 1.1) / Math.sqrt(sx * sy); g.lineJoin = 'round'; g.stroke(plate.path);
-      if (press > .01) { g.globalAlpha = .35 * press; g.fillStyle = '#000'; g.fill(plate.path); }
-      g.restore(); g.restore();
-      // text on the plate
-      return {P, psi, sx, sy};
     };
-    let pz;
-    if (m) pz = drawPlate(eP, 1, t >= tc && t < tr);
-    else { const a = prog(t, rel0 + 250, rel0 + 600) * (t < out0 ? 1 : 1 - prog(t, out0, out0 + 250)); pz = drawPlate(0, 1 - a, false); if (a > 0) drawPlate(1, a, true); }
-    const showFinal = m ? eP > .999 : (t >= rel0 + 600 && t < out0 + 250);
-    // --- the planted dart, in front, following the plate
-    if (plateDart || !real) {
-      const tipB = {x: plate.C.x, y: plate.C.y};
-      const cs = Math.cos(plate.psi0), sn = Math.sin(plate.psi0);
-      const endB = {x: plate.C.x + (tipT.x * cs - tipT.y * sn) * 1, y: plate.C.y + (tipT.x * sn + tipT.y * cs) * 1};   // canonical (x,y) back to board coordinates: rotate by psi0
-      const e = m ? eP : (showFinal ? 1 : 0), pdx = plateDart ? plateDart.x : dartPos.x, pdy = plateDart ? plateDart.y : dartPos.y;
-      if (real) {
-        const bx = lerp(pdx, endB.x, e), by = lerp(pdy, endB.y, e);
-        // board point -> screen through the plate's current transform
-        const vx = bx - plate.C.x, vy = by - plate.C.y, r1x = vx * Math.cos(-plate.psi0) - vy * Math.sin(-plate.psi0), r1y = vx * Math.sin(-plate.psi0) + vy * Math.cos(-plate.psi0);
-        const px = r1x * pz.sx, py = r1y * pz.sy, c2 = Math.cos(pz.psi), s2 = Math.sin(pz.psi);
-        const X = pz.P.x + px * c2 - py * s2, Y = pz.P.y + px * s2 + py * c2;
-        g.save(); g.translate(X, Y); const ds = lerp(u, dsE, e); g.scale(ds, ds); const qn = t - nm0; drawDart(g, 0, 0, pal.c, {rot: m && qn > 0 && qn < 400 ? .14 * (1 - qn / 400) ** 2 * Math.sin(qn / 400 * TAU * 2.2) : 0}); g.restore();
-      }
-    }
-    // --- name engraved, then what it says
+    const list = order.map(p => [p, xf(p)]); if (FL === 3 && !back) list.sort((a, b) => a[1].z - b[1].z);
+    const front = FL === 3 && !back ? list.filter(([p]) => p.big) : [], rest = FL === 3 && !back ? list.filter(([p]) => !p.big) : list;
+    const drawParts = l => { if (blk) { g.save(); g.translate(c0.x, c0.y - 200 * u); g.rotate(blk.a); g.translate(-c0.x, -(c0.y - 200 * u) + blk.dy); } if (t < nm0 || back) l.forEach(([p, o]) => paint(p, o)); if (blk) g.restore(); };
+    drawParts(rest);
+    // --- the colour of the player: a band (1), half the screen (2), the whole screen (3)
     const outA = 1 - prog(t, out0 - 80, out0 + 60);
-    if (t >= nm0 && outA > 0) {
-      const p = t - nm0, sc = m ? lerp(1.18, 1, eOut5(prog(p, 0, 130))) : 1, a = (m ? 1 : prog(p, 0, 150)) * outA;
-      const Pc = pz.P;
-      g.save(); g.globalAlpha *= a;
-      txt(g, name, Pc.x, Pc.y + (plate.disc ? 0 : L.Hp * .03), nameS, {fill: pal.i, sc, shadow: null});
-      g.restore();
-      const q = t - sub0;
-      if (q > 0) { const off = m ? (1 - eOut(prog(q, 0, 220))) * 16 : 0; txt(g, 'GAGNE LA MANCHE', Pc.x, Pc.y + L.Hp / 2 + subS * .95 + off, subS, {fill: PAPER, stroke: INK, sw: .09, a: (m ? prog(q, 0, 180) : prog(q, 0, 150)) * outA}); }
+    const eP = m ? eIO(prog(t, piv0, piv1)) * (1 - (back ? eIO(prog(t, out0, ret1)) : 0)) : 0;
+    const press = m ? eOut(prog(t, 0, 110)) * (1 - eOut(prog(t, rel0, rel0 + 160))) : 0, lifted = m ? eOut(prog(t, rel0, rel0 + 260)) * (1 - (back ? eIO(prog(t, out0, ret1)) : 0)) : 0;
+    const showFinal = m ? eP > .999 : (t >= rel0 + 600 && t < out0 + 250), tcDone = FL === 3 && (m ? t >= tc && t < tr : showFinal);
+    if (FL === 2 && halfRect) {
+      const q = m ? eOut5(prog(t, piv1 - 300, piv1 + 60)) : prog(t, piv1, piv1 + 200), a = outA;
+      g.save(); g.globalAlpha = a; g.fillStyle = pal.c; if (land) g.fillRect(lerp(Wc, halfRect.x, q), 0, Wc, Hc); else g.fillRect(0, lerp(Hc, halfRect.y, q), Wc, Hc); g.restore();
     }
+    if (FL === 3 && eP > .9) { g.save(); g.globalAlpha = prog(eP, .9, 1) * (t < out0 ? 1 : 1 - eIO(prog(t, out0, ret1))); g.fillStyle = pal.c; g.fillRect(0, 0, Wc, Hc); g.restore(); }
+    // --- the winning piece
+    const slot = {x: c0.x + u * G.C.x + sh.x, y: c0.y + u * G.C.y + sh.y + (back ? dyB : 0)}, P = {x: lerp(slot.x, Pend.x, eP), y: lerp(slot.y, Pend.y, eP)};
+    const col = tcDone ? pal.c : G.fill, pr = 1 - .06 * press;
+    const S = {x: P.x, y: P.y, psi: lerp(G.psi0, 0, eP), sx: lerp(u, pl.sx, eP), sy: lerp(u, pl.sy, FL === 3 ? eP ** 2 : eP), depth: lifted * 3.2 * u + eP * Math.min(15, pl.sx * 2.1), col, press: m ? press : 0, a: m ? 1 : 1, edge: tcDone ? mix(pal.c, '#ffffff', .5) : PAPER, ew: eP > .02 ? 2.6 : 1.4};
+    if (!m) { const a = prog(t, rel0 + 250, rel0 + 600) * (t < out0 ? 1 : 1 - prog(t, out0, out0 + 250)); S.a = a; S.psi = 0; S.sx = pl.sx; S.sy = pl.sy; S.x = Pend.x; S.y = Pend.y; S.depth = Math.min(15, pl.sx * 2.1); if (a <= 0) S.a = 0; }
+    const map = drawSeg(g, G, S);
+    // --- the planted dart, on the piece
+    if (plateDart) {
+      const e = m ? eP : (showFinal ? 1 : 0), b = {x: lerp(plateDart.x, endB.x, e), y: lerp(plateDart.y, endB.y, e)}, q = map(b.x, b.y), qn = t - nm0, ds = lerp(u, dsE, e);
+      if (m || S.a > 0) { g.save(); g.globalAlpha *= m ? 1 : S.a; g.translate(q.x, q.y); g.scale(ds, ds); drawDart(g, 0, 0, FL === 3 ? PAPER : pal.c, {rot: m && qn > 0 && qn < 400 ? .14 * (1 - qn / 400) ** 2 * Math.sin(qn / 400 * TAU * 2.2) : 0}); g.restore(); }
+    }
+    if (FL === 3 && m && !back) drawParts(front);
+    // --- the words
+    const fin_ = (at, ms = 150) => (m ? 1 : prog(t, at, at + ms)) * (t >= at ? 1 : 0) * outA, pop = at => m ? lerp(1.16, 1, eOut5(prog(t - at, 0, 130))) : 1;
+    const onCol = FL === 3 ? 'col' : 'dark';
+    if (t >= piv1 - 200) { const a = (m ? prog(t, piv1 - 200, piv1 - 60) : prog(t, piv1 - 200, piv1)) * outA; txt(g, call, colX, callY, callS, FL === 3 ? {fill: pal.i, a} : {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a}); }
+    if (t >= nm0) {
+      const sc = pop(nm0), a = fin_(nm0);
+      if (FL === 1) txt(g, name, nameCx(), nameY + pl.h * .02, nameS, {fill: PAPER, stroke: INK, sw: .08, sc, a, shadow: INK});
+      else txt(g, name, colX, nameY, nameS, {fill: pal.i, sc, a});
+    }
+    if (t >= sub0) {
+      const q = prog(t, sub0, sub0 + (m ? 220 : 150)), off = m ? (1 - eOut(q)) * 16 : 0;
+      if (FL === 1) {
+        const bw = (land ? W * .5 : W) * (m ? eOut5(prog(t, sub0, sub0 + 260)) : 1), x0 = land ? W : 0;
+        g.save(); g.globalAlpha = outA * (m ? 1 : q); g.fillStyle = pal.c; if (land) g.fillRect(W - bw, subY - bandH / 2, bw, bandH); else g.fillRect(0, subY - bandH / 2, bw, bandH); g.restore();
+        txt(g, GL, colX, subY + off, subS, {fill: pal.i, a: q * outA});
+      } else txt(g, GL, colX, subY + off, subS, FL === 3 || FL === 2 ? {fill: pal.i, a: q * outA} : {fill: PAPER, a: q * outA});
+    }
+    if (line && t >= line0) { const q = prog(t, line0, line0 + (m ? 200 : 150)); txt(g, line, colX, lineY + (m ? (1 - eOut(q)) * 12 : 0), lineS, FL === 1 ? {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * outA} : {fill: pal.i, a: q * outA}); }
+    function nameCx() { return pl.cx; }
   });
   cx.done(END);
 }
-
 
 // ---------- shared by double, triple, expr and win: the piece of the board that detaches ----------
 const MG = document.createElement('canvas').getContext('2d');
