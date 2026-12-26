@@ -14,7 +14,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const prog = (t, a, b) => clamp((t - a) / (b - a));
 const eOut = p => 1 - (1 - p) ** 3, eOut5 = p => 1 - (1 - p) ** 5;
 const eIO = p => p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
-const eBack = p => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2;
 const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 const toHex = v => '#' + v.map(c => clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0')).join('');
 const mix = (a, b, t) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => lerp(v, y[i], t))); };
@@ -105,7 +104,6 @@ const txt = (g, s, x, y, size, o = {}) => {
 };
 const tw = (g, s, size = 100, w = 800) => { g.font = `${w} ${size}px ${FONT}`; return g.measureText(s).width; };
 // Largest font size for which s fits in maxW, never above maxS
-const fit = (g, s, maxW, maxS) => Math.min(maxS, maxW / tw(g, s, 100) * 100);
 // Same, counting the outline of width sw*size around the text
 const fitInk = (g, s, maxW, maxS, sw = .09) => Math.min(maxS, maxW / (tw(g, s, 100) / 100 + sw));
 
@@ -297,7 +295,7 @@ function win(cx) {
 // ---------- shared by double, triple, expr and win: the piece of the board that detaches ----------
 const MG = document.createElement('canvas').getContext('2d');
 const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return MG.measureText(s).width; };
-const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;   // ease out with an overshoot o (1.4 = the eBack above)
+const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;   // ease out with an overshoot o
 const eInP = (p, k = 2.4) => p ** k;
 // The piece of a segment (m 1..3, n 1..20 or 25): path in board units, centre C, orientation psi0 (0 = outer edge up), chord and height, outer edge
 // A full disc of radius r as a path (the bull)

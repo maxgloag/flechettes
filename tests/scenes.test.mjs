@@ -158,6 +158,7 @@ test('Champagne breakfast: T20, T5 and T1 in any order', () => {
   assert.equal(id([T(20), T(5), T(1)]), 'champagne'); assert.equal(id([T(1), T(20), T(5)]), 'champagne');
   assert.notEqual(id([T(20), T(5), S(1)]), 'champagne'); assert.notEqual(id([T(20), T(5), T(5)]), 'champagne');
   assert.equal(visit([T(20), T(5), T(1)]).scene, 'expr');
+  assert.match(visit([T(20), T(5), T(1)]).ev.sub, / : 78$/);   // the total written is the one the app counts
 });
 test('Bed and breakfast: S20, S5, S1 in any order', () => {
   assert.equal(id([S(20), S(5), S(1)]), 'bnb'); assert.equal(id([S(1), S(5), S(20)]), 'bnb'); assert.equal(ev([S(5), S(20), S(1)]).sub, '20, 5 et 1 : 26');

@@ -294,10 +294,10 @@ button.row{border:0;padding:0;width:100%;text-align:left}
   <div class="row2"><button class="key" type="button" data-close>Continuer la partie</button><button class="key go" type="button" id="nGo">Nouvelle partie</button></div>
 </dialog>
 
-<script defer src="/scenes/kit.js?v=8e26e3db9c"></script>
-<script defer src="/scenes/cible.js?v=8e26e3db9c"></script>
-<script defer src="/scenes/regie.js?v=8e26e3db9c"></script>
-<script defer src="/scenes/melange.js?v=8e26e3db9c"></script>
+<script defer src="/scenes/kit.js?v=4676f80599"></script>
+<script defer src="/scenes/cible.js?v=4676f80599"></script>
+<script defer src="/scenes/regie.js?v=4676f80599"></script>
+<script defer src="/scenes/melange.js?v=4676f80599"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -618,7 +618,7 @@ function force(s, d) {
   return {level: tot >= 6 ? 4 : tot >= 4 ? 3 : tot >= 2 ? 2 : 1, why: why[0]};
 }
 // Strength of a win, 1 to 3, with a true line: 2 = finish of 60 or more, or an opponent was one dart from the finish; 3 = finish of 100 or more, or 150 points down at some point.
-// (An opponent merely within a visit of a finish is the norm in double-out: it made 71 % of the wins "fine" in sim.js.)
+// (An opponent merely within a visit of a finish is the norm in double-out: it made 71 % of the wins "fine" over 300 simulated legs.)
 // s: state with the winning dart in, g its replay.
 function winForce(s, g = replay(s)) {
   const w = g.winner, nm = s.cfg.names, F = g.st[w].visits.at(-1).sum, others = nm.map((_, i) => i).filter(i => i !== w);
@@ -663,7 +663,7 @@ function detect(s, d, now = Date.now()) {
   else if (ds && n0 !== 25 && ds.every(x => x.n === n0) && new Set(ds.map(x => x.m)).size === 3) ev = xp('shanghai', 'Shanghai', `simple, double et triple du ${n0}`, 4);
   else if (ds?.every(x => x.n === 25)) ev = xp('hat', 'Hat trick', 'trois fois le centre', 4);
   else if (sameDart && ds[0].m >= 2) ev = xp('bed3', 'Three in a bed', `trois fois le ${word} ${n0}`, 4);
-  else if (ds?.every(x => x.m === 3) && ns === '1,5,20') ev = xp('champagne', 'Champagne breakfast', 'les triples 20, 5 et 1 : 85', 3);
+  else if (ds?.every(x => x.m === 3) && ns === '1,5,20') ev = xp('champagne', 'Champagne breakfast', 'les triples 20, 5 et 1 : 78', 3);
   else if (ok && sum >= 80 && known && sum > known.sum) ev = e('record', `Record : ${sum}`, 'small', known.who === nm ? `Ton ancien record : ${known.sum}` : `${known.who} avait fait ${known.sum}`);
   else if (ld) ev = e('lead', `${names[ld.now]} en tête`, 'small', `devant ${names[ld.old]}`, ld.now);
   else if (ok && prev?.bust && sum >= 60) ev = e('revenge', 'Revanche', 'small', `${nm} : ${sum} après un bust`);
