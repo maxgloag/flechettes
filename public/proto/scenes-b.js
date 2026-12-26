@@ -205,15 +205,21 @@ const photo = (g, rect, pal, darts, st) => {
 };
 
 // stamp, made once on a hidden canvas: ink eaten away at fixed places. The frame is thin and tight: the figures take most of the width.
-const makeStamp = (g, text, col, Wmax, Hmax) => {
-  const per = tw(g, text, 100) / 100, size = Math.min(Wmax / (per + .2), Hmax / (CAP + .2)), Ws = size * (per + .2), Hs = size * (CAP + .2), k = 2;
+const makeStamp = (g, text, col, Wmax, Hmax, sub = '') => {
+  // with a sub line ("MAXIMUM") the frame holds the figures and, under them, the word in small spaced capitals
+  const per = tw(g, text, 100) / 100, size = Math.min(Wmax / (per + .2), Hmax / (sub ? CAP + .5 : CAP + .2)), Ws = size * (per + .2), subS = sub ? Math.min(size * .27, (Ws - size * .3) / (tw(g, sub, 100) / 100 + sub.length * .22)) : 0, Hs = sub ? size * (CAP + .3) + subS * (CAP + .5) : size * (CAP + .2), k = 2;
   const c = document.createElement('canvas'); c.width = Math.ceil((Ws + 12) * k); c.height = Math.ceil((Hs + 12) * k);
   const h = c.getContext('2d'); h.scale(k, k); h.translate(6 + Ws / 2, 6 + Hs / 2);
   h.strokeStyle = col; h.fillStyle = col; h.lineJoin = 'round';
   const rr = (w, hh, r) => { h.beginPath(); h.roundRect(-w / 2, -hh / 2, w, hh, r); };
   h.lineWidth = size * .04; rr(Ws - size * .04, Hs - size * .04, size * .05); h.stroke();
   h.lineWidth = size * .014; rr(Ws - size * .15, Hs - size * .15, size * .03); h.stroke();
-  txt(h, text, 0, 0, size, {fill: col});
+  if (sub) {
+    const y0 = -Hs / 2 + size * .1 + size * CAP / 2;
+    txt(h, text, 0, y0, size, {fill: col});
+    const ys = Hs / 2 - size * .1 - subS * CAP / 2 - subS * .2; h.fillRect(-Ws / 2 + size * .16, ys - subS * CAP / 2 - subS * .3, Ws - size * .32, Math.max(2, size * .02));
+    txt(h, sub, subS * .11, ys, subS, {fill: col, ls: subS * .22});
+  } else txt(h, text, 0, 0, size, {fill: col});
   const rn = seeded(5); h.globalCompositeOperation = 'destination-out';
   for (let j = 0; j < 70; j++) { h.globalAlpha = .6 + rn() * .4; h.beginPath(); h.arc((rn() - .5) * Ws, (rn() - .5) * Hs, .5 + rn() * rn() * size * .016, 0, TAU); h.fill(); }
   for (let j = 0; j < 14; j++) { h.globalAlpha = .9; h.lineWidth = .5 + rn() * 1.6; h.beginPath(); const x = (rn() - .5) * Ws, y = (rn() - .5) * Hs, a = rn() * TAU, l = 14 + rn() * size * .3; h.moveTo(x, y); h.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); h.stroke(); }
@@ -263,7 +269,7 @@ function s180(cx) {
     if (t >= END) { if (!m && shown !== after) setRem(after); return false; }
     if (!L) {
       L = layout180(W, Hh, land); L.land = land;
-      stamp = makeStamp(g, '180', pal.c, L.stamp.w, L.stamp.hmax);
+      stamp = makeStamp(g, '180', pal.c, L.stamp.w, L.stamp.hmax, String(cx.sub || '').toUpperCase());
       nameS = Math.min(fit(g, name, (L.band.x1 - L.band.x0) * .9, 9999), L.band.h * .9 / CAP); vicS = fit(g, 'Victime : le triple 20', L.vic.w, L.vic.s);
     }
     if (t < K.dark) return;   // the real board stays visible: nothing is drawn
@@ -382,12 +388,21 @@ function win(cx) {
       G.seatS = seats.map(i => fit(g, String(names[i]).toUpperCase(), Math.min(D * .84, W * .7), P * .3 / CAP));
       // texts on the panel, top to bottom: call, name (on a band at force 1), "gagne la manche", the line. Force 3 keeps a strip free under the counter for the foam tongue.
       const tongue = FL === 3 ? Math.max(40 * u, P * (land ? .26 : .24)) : 0, avail = P - tongue - 17 * u - 6 * u, nm = String(names[who]).toUpperCase();
-      const nl = bigName(g, nm, W * .92, avail * (land ? .46 : .4)), base = {cs: fit(g, call, W * .62, avail * (land ? .15 : .105)), ns: nl.size, s1: fit(g, 'GAGNE LA MANCHE', W * .92, avail * (land ? .17 : .12)), s2: fline ? fit(g, fline, W * .9, avail * (land ? .14 : .1), 800) : 0};
-      const tot = k => { const ns = base.ns * k, hn = nl.lines.length * ns * CAP + (nl.lines.length - 1) * ns * .14, pad = FL === 1 ? ns * .1 : 0, gp = avail * .035; return {hc: base.cs * k * CAP, hn, pad, hb: hn + 2 * pad, h1: base.s1 * k * CAP, h2: base.s2 * k * CAP, gp, T: base.cs * k * CAP + gp + hn + 2 * pad + gp * .85 + base.s1 * k * CAP + (fline ? gp * .75 + base.s2 * k * CAP : 0)}; };
+      const nl = bigName(g, nm, land ? W * .44 : W * .92, land ? avail * .84 : avail * .4), base = {cs: fit(g, call, land ? W * .34 : W * .62, avail * (land ? .2 : .125)), ns: nl.size, s1: fit(g, 'GAGNE LA MANCHE', land ? W * .4 : W * .92, avail * (land ? .24 : .12)), s2: fline ? fit(g, fline, land ? W * .4 : W * .9, avail * (land ? .17 : .1), 800) : 0};
+      const tot = k => { const ns = base.ns * k, hn = nl.lines.length * ns * CAP + (nl.lines.length - 1) * ns * .14, pad = FL === 1 ? ns * .1 : 0, gp = avail * .035, hc = base.cs * k * CAP, h1 = base.s1 * k * CAP, h2 = base.s2 * k * CAP;
+        return {hc, hn, pad, hb: hn + 2 * pad, h1, h2, gp, T: land ? Math.max(hn + 2 * pad, hc + gp + h1 + (fline ? gp * .75 + h2 : 0)) : hc + gp + hn + 2 * pad + gp * .85 + h1 + (fline ? gp * .75 + h2 : 0)}; };
       let k = 1; for (let i = 0; i < 3; i++) k = Math.min(1, k * avail / tot(k).T);
       const q = tot(k), y0 = panelTop + tongue + (avail - q.T) / 2 + 3 * u;
-      const yc = y0 + q.hc / 2, yb = y0 + q.hc + q.gp, yn = yb + q.pad + q.hn / 2, y1 = yb + q.hb + q.gp * .85 + q.h1 / 2, y2 = y1 + q.h1 / 2 + q.gp * .75 + q.h2 / 2;
-      G.lay = {lines: nl.lines, k, cs: base.cs * k, ns: nl.size * k, s1: base.s1 * k, s2: base.s2 * k, yc, band: {y0: yb, h: q.hb}, yn, y1, y2, tongue, q};
+      let lay;
+      if (land) {   // two columns: the name on the left (on its band at force 1), call / "gagne la manche" / line on the right; the middle stays free for the foam
+        const mid = panelTop + tongue + avail / 2 + 3 * u, rh = q.hc + q.gp + q.h1 + (fline ? q.gp * .75 + q.h2 : 0), r0 = mid - rh / 2;
+        lay = {yc: r0 + q.hc / 2, yn: mid, y1: r0 + q.hc + q.gp + q.h1 / 2, y2: r0 + q.hc + q.gp + q.h1 + q.gp * .75 + q.h2 / 2, xN: W * .25, xR: W * .75, band: {y0: mid - q.hb / 2, h: q.hb, x1: W * .5}};
+      } else {
+        const yb = y0 + q.hc + q.gp;
+        lay = {yc: y0 + q.hc / 2, yn: yb + q.pad + q.hn / 2, y1: yb + q.hb + q.gp * .85 + q.h1 / 2, xN: W / 2, xR: W / 2, band: {y0: yb, h: q.hb, x1: W}};
+        lay.y2 = lay.y1 + q.h1 / 2 + q.gp * .75 + q.h2 / 2;
+      }
+      G.lay = {...lay, lines: nl.lines, k, cs: base.cs * k, ns: nl.size * k, s1: base.s1 * k, s2: base.s2 * k, tongue, q};
     }
     const {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY, ds, DL, LEAN, SLUMP, hopH} = G, LY = G.lay;
     const col = FL === 3 && t >= T.clac, Pl = col ? tint : NIGHT, flipped = t >= T.flip, panelCol = FL === 2 ? flipped : false, tj = t - T.clac;
@@ -488,7 +503,7 @@ function win(cx) {
     // --- force 3: the foam spills over, a puddle on the counter and a clean tongue down the front. It never reaches the texts (they start under it).
     const mxS = sx(mx);
     if (FL === 3 && t > T.clac + 20) {
-      const o1 = eOut(prog(t, T.clac + 40, T.clac + 300)), o2 = eOut5(prog(t, T.clac + 120, T.clac + 700)), tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 25 * ms + 4 * u, w1 = 15 * ms + 3 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
+      const o1 = eOut(prog(t, T.clac + 40, T.clac + 300)), o2 = eOut5(prog(t, T.clac + 120, T.clac + 700)), tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 19 * ms + 3 * u, w1 = 11 * ms + 2 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
       g.fillStyle = FOAM_S; g.beginPath(); g.ellipse(tx + 4 * u, baseY + 11 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
       g.fillStyle = FOAM; g.beginPath(); g.ellipse(tx, baseY + 8 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
       if (yEnd - topY > w1 * 2) {
@@ -503,15 +518,16 @@ function win(cx) {
     if (flipped) {
       const q = t - T.flip, a = m ? 1 : prog(q, 0, 150), sc = m ? lerp(1.15, 1, eOut5(prog(q, 0, 140))) : 1;
       g.save(); g.globalAlpha = a;
-      if (FL === 1) {   // the band: edge to edge, the winner's colour, a darker rule under it
-        const b = LY.band, bw = m ? eOut5(prog(q, 0, 150)) * W : W;
-        g.fillStyle = darker(pal.c, .45); g.fillRect(0, b.y0 + b.h, bw, Math.max(3, 4 * u)); g.fillStyle = pal.c; g.fillRect(0, b.y0, bw, b.h);
+      if (FL === 1) {   // the band: edge to edge (a cut plate on the left in landscape), the winner's colour, a darker rule under it
+        const b = LY.band, bw = m ? eOut5(prog(q, 0, 150)) * b.x1 : b.x1, cut = land ? Math.min(18, b.h * .25) : 0;
+        g.fillStyle = darker(pal.c, .45); g.beginPath(); g.moveTo(0, b.y0 + Math.max(3, 4 * u)); g.lineTo(bw, b.y0 + Math.max(3, 4 * u)); g.lineTo(bw - cut, b.y0 + b.h + Math.max(3, 4 * u)); g.lineTo(0, b.y0 + b.h + Math.max(3, 4 * u)); g.closePath(); g.fill();
+        g.fillStyle = pal.c; g.beginPath(); g.moveTo(0, b.y0); g.lineTo(bw, b.y0); g.lineTo(bw - cut, b.y0 + b.h); g.lineTo(0, b.y0 + b.h); g.closePath(); g.fill();
       }
-      if (LY.cs > 5) txt(g, call, W / 2, LY.yc, LY.cs, {fill: INKC, ls: LY.cs * .1, w: 800, a: m ? prog(q, 60, 220) : 1});
+      if (LY.cs > 5) txt(g, call, LY.xR, LY.yc, LY.cs, {fill: INKC, ls: LY.cs * .1, w: 800, a: m ? prog(q, 60, 220) : 1});
       const lns = LY.lines, nh = lns.length * LY.ns * CAP + (lns.length - 1) * LY.ns * .14;
-      lns.forEach((l, i) => { const cy = LY.yn - nh / 2 + LY.ns * CAP / 2 + i * (LY.ns * CAP + LY.ns * .14); g.save(); g.translate(W / 2, cy); g.scale(sc, sc); txt(g, l, 0, 0, LY.ns, {fill: FL === 1 ? pal.i : pal.i}); g.restore(); });
-      txt(g, 'GAGNE LA MANCHE', W / 2, LY.y1, LY.s1, {fill: INKC, w: 800, a: m ? prog(q, 120, 300) : 1});
-      if (fline && t >= T.sub) { const v = t - T.sub; txt(g, fline, W / 2, LY.y2 + (m ? (1 - eOut(prog(v, 0, 200))) * 10 : 0), LY.s2, {fill: INKC, w: 700, a: m ? prog(v, 0, 200) : 1}); }
+      lns.forEach((l, i) => { const cy = LY.yn - nh / 2 + LY.ns * CAP / 2 + i * (LY.ns * CAP + LY.ns * .14); g.save(); g.translate(LY.xN, cy); g.scale(sc, sc); txt(g, l, 0, 0, LY.ns, {fill: pal.i}); g.restore(); });
+      txt(g, 'GAGNE LA MANCHE', LY.xR, LY.y1, LY.s1, {fill: INKC, w: 800, a: m ? prog(q, 120, 300) : 1});
+      if (fline && t >= T.sub) { const v = t - T.sub; txt(g, fline, LY.xR, LY.y2 + (m ? (1 - eOut(prog(v, 0, 200))) * 10 : 0), LY.s2, {fill: INKC, w: 700, a: m ? prog(v, 0, 200) : 1}); }
       g.restore();
     }
     // --- the cuts: black, then the lamp comes on (t 200 to the lamp: the board is replaced by black)
@@ -710,9 +726,9 @@ const coaster = (g, o) => {
   g.save(); place(0, 0); shapeP(g, shape, w, h); g.fillStyle = face === 'solid' ? pal.c : face === 'back' ? CARD : PAPER; g.fill();
   g.lineWidth = 1.2; g.strokeStyle = face === 'back' ? CARD_S : 'rgba(11,13,16,.2)'; g.stroke();
   if (ky > .05) {
-    const ins = Math.max(5, Math.min(w, h) * .055);
-    shapeP(g, shape, w - 2 * ins, h - 2 * ins); g.lineWidth = Math.max(1.6, Math.min(w, h) * .018);
-    g.strokeStyle = face === 'paper' ? pal.c : face === 'solid' ? pal.i : CARD_S; g.globalAlpha *= face === 'solid' ? .5 : 1; g.stroke(); g.globalAlpha /= face === 'solid' ? .5 : 1;
+    const s0 = Math.min(w, h), ins = Math.max(6, s0 * .055);
+    shapeP(g, shape, w - 2 * ins, h - 2 * ins); g.lineWidth = Math.max(2.6, s0 * (face === 'back' ? .014 : .034));
+    g.strokeStyle = face === 'paper' ? pal.c : face === 'solid' ? pal.i : CARD_S; g.globalAlpha *= face === 'solid' ? .42 : 1; g.stroke(); g.globalAlpha /= face === 'solid' ? .42 : 1;
     if (face === 'back') mugPrint(g, -w * .02, Math.min(w, h) * .2, Math.min(w, h) * .0046, PRINT);
     else { if (o.text != null) txt(g, o.text, 0, 0, o.F, {fill: face === 'solid' ? pal.i : INK}); o.content?.(g); }
   }
@@ -768,10 +784,10 @@ const NW = [0, 60, 120, 190, 240];   // width of the total at each force (px, 39
 function hit(cx) {
   const L = cx.force.level, tot = cx.total.map(String), n = tot.length, m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), shape = cx.m === 3 ? 'square' : 'round', V = L <= 2 && cx.variant === 1 ? 1 : 0;
   const E = stageOf(cx), {S, P, W, Hh, land, u, c0, others, padR, DB} = E, line = cx.line ? String(cx.line) : '';
-  const tm = [0, V ? {A: 110, gap: 80, ft: 200, ex: 130} : {A: 70, gap: 95, ft: 95, ex: 135}, V ? {A: 110, gap: 150, ft: 230, ex: 160} : {A: 90, gap: 150, ft: 150, ex: 160}, {A: 100, gap: 210, ft: 140, ex: 170}, {A: 120, gap: 280, ft: 130, ex: 170}][L];
-  const ts = cx.strike(n, L, {at: tm.A, gap: tm.gap}), widest = Math.max(...tot.map(s => twm(s, 100))) / 100, rho = shape === 'round' ? .79 : .86, capH = shape === 'round' ? .6 : .64;
+  const tm = [0, V ? {A: 110, gap: 80, ft: 200, ex: 130} : {A: 70, gap: 95, ft: 95, ex: 135}, V ? {A: 100, gap: 140, ft: 200, ex: 160} : {A: 90, gap: 150, ft: 150, ex: 160}, {A: 100, gap: 210, ft: 140, ex: 170}, {A: 120, gap: 280, ft: 130, ex: 170}][L];
+  const ts = cx.strike(n, L, {at: tm.A, gap: tm.gap}), widest = Math.max(...tot.map(s => twm(s, 100))) / 100, rho = shape === 'round' ? .77 : .82, capH = shape === 'round' ? .58 : .6;
   const kW = clamp(Math.min(S.w, 372) / 372, .8, 1), fontOf = D => Math.min(rho * D / widest, capH * D / CAP);
-  const tagF = D => L >= 3 ? clamp(D * .15, 20, 36) : L === 2 ? 18 : 14;
+  const tagF = D => L >= 3 ? clamp(D * .15, 20, 36) : L === 2 ? 19 : 16;
   // the strip of card with the line (and, from force 3, the gloss): size
   const tagSize = (D, withSub) => {
     if (!line) return null; let f = tagF(D), w = twm(line, f) + f * 1.3; const maxW = Math.max(60, S.w - 8);
@@ -785,11 +801,12 @@ function hit(cx) {
     // force 3 and 4: in the free zone opposite to the touched segment, as big as it goes (force 4 is always the bigger of the two, at the same place)
     const tagBelow = (Dm, ws) => { const t = tagSize(Dm, ws); return t ? t.h * .4 : 0; };
     const capOf = (z, fan, Dm0, ws) => { const bx = unitBox(fan, shape); let Dm = Dm0; for (let i = 0; i < 4; i++) Dm = Math.min(Dm0, z.w / (bx.r - bx.l), (z.h - tagBelow(Dm, ws)) / (bx.b - bx.t)); return {D: Dm, bx}; };
-    const D4t = NW[4] * kW / rho, D3t = NW[3] * kW / rho, ws = !!sub;
-    let best = null; zonesOf(E).forEach(z => { const c = capOf(z, FAN[4][n], D4t, ws); if (!best || c.D > best.c.D + 1) best = {z, c}; });
-    if (!best) best = {z: S, c: capOf(S, FAN[4][n], D4t, ws)};
+    const D4t = NW[4] * kW / rho, D3t = NW[3] * kW / rho;
+    const solve = ws => { let best = null; zonesOf(E).forEach(z => { const c = capOf(z, FAN[4][n], D4t, ws); if (!best || c.D > best.c.D + 1) best = {z, c}; }); if (!best) best = {z: S, c: capOf(S, FAN[4][n], D4t, ws)}; return best; };
+    let best = solve(false); const bs = sub ? solve(true) : null;
+    if (bs && bs.c.D >= best.c.D * .93) { best = bs; withSub = true; }   // the gloss goes under the line only if the mats do not shrink for it
+    const ws = withSub;
     let D4 = best.c.D, D3 = Math.min(D3t, capOf(best.z, FAN[3][n], D3t, ws).D, D4 / 1.22);
-    if (ws && D4 < D4t * .8) withSub = false; else withSub = ws;
     D = L === 4 ? D4 : D3; offs = FAN[L][n];
     const bx = unitBox(offs, shape), tb = tagBelow(D, withSub), z = best.z, bw = D * (bx.r - bx.l), bh = D * (bx.b - bx.t) + tb;
     // the best spot of the zone: the fewest darts under the mats
@@ -855,7 +872,7 @@ function hit(cx) {
     } else {
       const tau = t - ts[k]; sc = 1 + REB * Math.exp(-tau / 38);
       for (let j = k + 1; j < n; j++) { const tj = t - ts[j]; if (tj > 0 && L <= 3) sc *= 1 - .03 * Math.exp(-tj / 45); }
-      const z = hopZ(k, t); lift += z; sc += .15 * z; if (z > 0) r += (k % 2 ? -1 : 1) * .06 * z;
+      const z = hopZ(k, t); lift += 1.25 * z; sc += .2 * z; if (z > 0) { r += (k % 2 ? -1 : 1) * .1 * z; y -= D * .2 * z; }
     }
     return {x, y, r, sc, sy, lift, face};
   };
@@ -908,9 +925,9 @@ function expr(cx) {
     [[up], ...(up.includes(' ') ? [splitWords(up)] : [])].forEach(ls => {
       const wmax = Math.max(...ls.map(s => twm(s, 100))) / 100; let F = Math.min(inner / wmax, Wc * .3), res = null;
       for (let i = 0; i < 4; i++) {
-        const gw = twm(gl, 100, 700) / 100 + (doodle ? WINK[doodle] * 1.25 + .5 : 0);
+        const gw = twm(gl, 100, 700) / 100 + (doodle ? WINK[doodle] * 1.7 + .5 : 0);
         let Fg = Math.min(F * .4, inner / gw), gls = [gl];
-        if (Fg < 17 && gl.includes(' ')) { gls = splitWords(gl); Fg = Math.min(F * .4, inner / (Math.max(...gls.map(s => twm(s, 100, 700))) / 100 + (doodle ? WINK[doodle] * 1.25 + .5 : 0))); }
+        if (Fg < 17 && gl.includes(' ')) { gls = splitWords(gl); Fg = Math.min(F * .4, inner / (Math.max(...gls.map(s => twm(s, 100, 700))) / 100 + (doodle ? WINK[doodle] * 1.7 + .5 : 0))); }
         const nameH = ls.length * F * CAP + (ls.length - 1) * F * .2, glH = gl ? F * .22 + gls.length * Fg * 1.22 : 0, H = Math.max(Wc * .36, 2 * pad + nameH + glH);
         res = {ls, F, Fg, gls, nameH, glH, H, pad}; if (H <= Hmax) break; F *= Math.max(.5, (Hmax - 2 * pad - glH) / nameH) * .98;
       }
@@ -927,8 +944,8 @@ function expr(cx) {
     ls.forEach((s, i) => { txt(g, s, 0, yy + F * CAP / 2, F, {fill: pal.i}); yy += F * CAP + F * .2; });
     if (gl) {
       yy += F * .02; gls.forEach((s, i) => {
-        const cy = yy + Fg * .61, tw0 = twm(s, Fg, 700), iw = doodle && i === 0 ? WINK[doodle] * Fg * 1.25 : 0, gap = iw ? Fg * .5 : 0, x0 = -(tw0 + iw + gap) / 2;
-        if (iw) wink(g, doodle, x0 + iw / 2, cy, Fg * 1.25, pal.i, pal.c);
+        const cy = yy + Fg * .61, tw0 = twm(s, Fg, 700), iw = doodle && i === 0 ? WINK[doodle] * Fg * 1.7 : 0, gap = iw ? Fg * .5 : 0, x0 = -(tw0 + iw + gap) / 2;
+        if (iw) wink(g, doodle, x0 + iw / 2, cy, Fg * 1.7, pal.i, pal.c);
         txt(g, s, x0 + iw + gap + tw0 / 2, cy, Fg, {fill: pal.i, w: 700, a: .95}); yy += Fg * 1.22;
       });
     }
