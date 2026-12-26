@@ -1,5 +1,5 @@
 // Pack A "Cible": the board itself is the actor. It is made of heavy pieces (20 wedges of 4 pieces, a rim) that fold, fall,
-// lift and come back; nothing is laid on top of it as a banner. Summits (180, win) redraw the whole board on a canvas,
+// lift and come back; nothing is laid on top of it as a banner. The summit (win) redraws the whole board on a canvas,
 // at the exact place and scale of the real one, so that the hand-over is invisible (the real board is hidden meanwhile).
 // Sounds stay short (400 ms at most): no crowd, no heartbeat.
 (() => {
@@ -7,12 +7,12 @@ const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const R = {bull:9, obull:21, tIn:96, tOut:114, dIn:150, dOut:170, num:203, rim:212};
 const RINGS = [[R.obull, R.tIn], [R.tIn, R.tOut], [R.tOut, R.dIn], [R.dIn, R.dOut]];   // single, triple, single, double
 const RAD = Math.PI / 180, TAU = Math.PI * 2;
-const INK = '#0b0d10', PAPER = '#f6f7f9', STAGE = '#0c1016', BACK = '#0f0f10', WIRE = '#c7cad0';
+const INK = '#0b0d10', PAPER = '#f6f7f9', BACK = '#0f0f10', WIRE = '#c7cad0';
 const FONT = '"Saira Condensed","Arial Narrow",sans-serif';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const prog = (t, a, b) => clamp((t - a) / (b - a));
-const eOut = p => 1 - (1 - p) ** 3, eOut5 = p => 1 - (1 - p) ** 5, eIn = p => p ** 3;
+const eOut = p => 1 - (1 - p) ** 3, eOut5 = p => 1 - (1 - p) ** 5;
 const eIO = p => p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
 const eBack = p => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2;
 const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
@@ -120,303 +120,11 @@ const wobble = (t, on) => {
   return lerp(kf[i], kf[i + 1], f) * RAD;
 };
 
-// A darts position for scenes entered with the pad (no coordinates): three darts in the triple 20 (or the centre of a segment)
-const triple20 = () => [-4, 0, 4].map(d => ({x: 105 * Math.cos((-90 + d) * RAD), y: 105 * Math.sin((-90 + d) * RAD)}));
-
 // Where the board is on screen. Entered with the pad, the board is hidden: the scene then draws its own, centred, and fades it in.
 const placement = cx => {
   const vis = cx.svg.getBoundingClientRect().width > 0;
   return {vis, c0: vis ? cx.toScreen(0, 0) : {x: cx.W / 2, y: cx.H * .42}, u: vis ? cx.unit : Math.min(cx.W, cx.H * .8) * .86 / 430};
 };
-// ---------- 180 ----------
-// Height of the prototype bar pinned at the bottom of the page (the real app has none): layouts keep clear of it
-const barH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pbh')) || 0;
-// W x H = the visible area. Portrait: the wedge on top, the big number over its tip, the name band under. Landscape: wedge left, number and name right.
-const layout180 = (W, H) => {
-  if (W > H * 1.15) {
-    const qs = H * .82 / 182;
-    return {land: true, qs, qx: W * .19, qy: H * .5, tx: W * .64, ty: H * .34, tw: W * .6, tmaxH: H * .46, subY: H * .635, subH: H * .075, bandY: H * .85, bandH: H * .22, bandX0: W * .36, nx: W * .68, nw: W * .58};
-  }
-  const qs = Math.min(H * .56 / 182, W * .6 / 53);
-  return {land: false, qs, qx: W / 2, qy: H * .06 + 91 * qs, tx: W / 2, ty: H * .61, tw: W * .94, tmaxH: H * .27, subY: H * .79, subH: H * .06, bandY: H * .9, bandH: H * .13, bandX0: -20, nx: W / 2, nw: W * .9};
-};
-
-function s180(cx) {
-  const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase(), sub = String(cx.sub ?? '').toUpperCase();
-  const {vis, c0, u} = placement(cx), B = board();
-  const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
-  const real = cx.darts.length > 0, darts = (real ? cx.darts : triple20()).map(d => ({x: d.x, y: d.y}));
-  const rem = cx.rows[who]?.querySelector('.rem'), before = cx.scores.before[who], after = cx.scores.after[who];
-  cx.summit(); cx.style(cx.svg, {visibility: 'hidden'});
-  const Pm = {x: 0, y: -112};   // the pivot of the hero wedge: its middle, board units
-
-  // --- timeline (ms from the landing)
-  const dom0 = 230, span = 700, fd = 300;
-  const start = k => dom0 + span * (1 - (1 - k / 9) ** 1.7);
-  const K = m ? {dim: 200, mv0: 1660, mv1: 2080, c60: 2090, c120: 2330, c180: 2640, nm: 3000, out: 4300}
-              : {dim: 200, mv0: 0, mv1: 0, c60: 800, c120: 1200, c180: 1700, nm: 2250, out: 3750};
-  const s3 = start(8) + 70, fd3 = 330, hold0 = s3 + fd3;
-  const O = K.out;
-  const rb0 = O + 130, rb1 = O + 450;                     // the hero goes home
-  const riseAt = j => O + 170 + j * 11, riseD = 210;      // j = 0 is the last quarter that fell
-  const backAt = O + 380, bg0 = O + 520, bg1 = O + 760;
-  const cnt0 = O + 580, cnt1 = O + 1000, END = cnt1 + 60;
-
-  // fall items: the two waves and the 3
-  const items = []; const right = [1, 2, 3, 4, 5, 6, 7, 8, 9], left = [19, 18, 17, 16, 15, 14, 13, 12, 11];
-  right.forEach((i, k) => {
-    items.push({i, hinge: wedgeAngle(i) + 9 * RAD, far: wedgeAngle(i) - 9 * RAD, t0: start(k), dur: fd});
-    items.push({i: left[k], hinge: wedgeAngle(left[k]) - 9 * RAD, far: wedgeAngle(left[k]) + 9 * RAD, t0: start(k), dur: fd});
-  });
-  items.push({i: 10, hinge: wedgeAngle(10) + 9 * RAD, far: wedgeAngle(10) - 9 * RAD, t0: s3, dur: fd3});
-  // rising order: the 3 first, then the pairs from the last pair back to the first
-  const rank = new Map([[10, 0]]); for (let k = 8, j = 1; k >= 0; k--, j += 2) { rank.set(right[k], j); rank.set(left[k], j + 1); }
-  const zorder = [10, ...right.slice().reverse(), ...left.slice().reverse()].map(i => items.find(x => x.i === i));   // drawing order: the 3, then 9..1, then 11..19
-
-  // --- sounds: one clack per pair, the note climbs; the 3 is the heaviest
-  const notes = [392, 440, 523, 587, 659, 784, 880, 1047, 1175];
-  const sd = cx.snd;
-  sd.tone({f: 130, to: 48, dur: 280, vol: .42}); sd.noise({dur: 120, type: 'lowpass', f: 900, vol: .3});
-  if (m) {
-    for (let k = 0; k < 9; k++) { const at = start(k) + fd * .78; sd.noise({at, dur: 45, f: 2400 + k * 240, q: 2.5, vol: .22}); sd.tone({at, f: notes[k], dur: 110, type: 'triangle', vol: .11}); }
-    sd.noise({at: s3 + fd3 * .8, dur: 220, type: 'lowpass', f: 700, to: 200, vol: .5}); sd.tone({at: s3 + fd3 * .8, f: 96, to: 52, dur: 300, vol: .4}); sd.tone({at: s3 + fd3 * .8, f: 1319, dur: 160, type: 'triangle', vol: .1});
-    [[K.c60, 523, .17], [K.c120, 659, .19]].forEach(([at, f, v]) => { sd.tone({at, f, dur: 200, type: 'triangle', vol: v}); sd.noise({at, dur: 40, f: 3000, q: 2, vol: .12}); });
-    sd.tone({at: K.c180, f: 120, to: 46, dur: 380, vol: .5}); sd.noise({at: K.c180, dur: 260, type: 'lowpass', f: 1500, to: 200, vol: .45});
-    sd.tone({at: K.c180, f: 784, dur: 320, type: 'triangle', vol: .13}); sd.tone({at: K.c180 + 60, f: 1047, dur: 300, type: 'triangle', vol: .1});
-    for (let j = 0; j < 5; j++) sd.noise({at: riseAt(j * 4) + riseD * .7, dur: 35, f: 1800 + j * 300, q: 2, vol: .1});
-    sd.tone({at: rb1 - 40, f: 90, to: 60, dur: 160, vol: .22});
-  } else {
-    sd.tone({at: K.c60, f: 523, dur: 160, type: 'triangle', vol: .15}); sd.tone({at: K.c120, f: 659, dur: 160, type: 'triangle', vol: .15}); sd.tone({at: K.c180, f: 784, dur: 260, type: 'triangle', vol: .16});
-  }
-  cx.say(`${cx.names[who]} : cent quatre-vingts`); cx.vibrate([30]);
-  cx.at(K.c180, () => cx.vibrate([40, 30, 60]));
-
-  // --- score count in the row, shown once the layer hides it (t = 300 ms), counted down at the end
-  let shown = null; const setRem = v => { if (v !== shown && rem) { shown = v; cx.text(rem, String(v)); } };
-  setRem(before);
-  let F = 0, name0 = 0, nameS = 0, bandH = 0, subS = 0, L = null;
-
-  cx.canvas((g, t) => {
-    const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
-    if (!L) {
-      const Hh = H - barH();
-      L = layout180(W, Hh); F = fitInk(g, '180', L.tw, 9999); F = Math.min(F, L.tmaxH / CAP);
-      nameS = fit(g, name, L.nw, Math.min(L.bandH / (CAP + .46), W * .3)); bandH = nameS * (CAP + .46);
-    subS = sub ? fitInk(g, sub, L.tw * .62, L.subH / CAP) : 0;
-    }
-    if (t >= cnt0) setRem(Math.round(lerp(before, after, eOut(prog(t, cnt0, cnt1)))));
-    // background goes dark, comes back at the end
-    const bgA = (m ? eOut(prog(t, 0, K.dim)) : prog(t, 0, 200)) * (1 - (m ? eIO(prog(t, bg0, bg1)) : prog(t, bg0, bg1)));
-    g.fillStyle = `rgba(12,16,22,${bgA})`; g.fillRect(0, 0, W, H);
-
-    const sh = shake(t, real && m && vis), intro = vis ? 1 : eOut(prog(t, 0, 240));
-    g.save(); g.globalAlpha = intro;
-    // alpha of back/hub/rim and of the 19 quarters in the reduced-motion version
-    const backA = m ? (1 - eOut(prog(t, 250, 600))) + eOut(prog(t, backAt, backAt + 250)) : 1 - prog(t, 200, 480) + prog(t, O + 150, O + 450);
-    const backAc = clamp(backA);
-    g.save(); g.translate(c0.x + sh.x, c0.y + sh.y); g.rotate(sh.r); g.scale(u, u);
-    if (backAc > 0) { const z = m ? 1 + .035 * (1 - backAc) : 1; g.save(); g.scale(z, z); drawBack(g, rimCol, backAc); g.restore(); }
-    drawHub(g, backAc);
-    // the 19 quarters
-    zorder.forEach(it => {
-      const q = B.q[it.i];
-      let pf, k = 1, a = 1;
-      if (m) {
-        pf = t < O ? prog(t, it.t0, it.t0 + it.dur) : 1 - eOut(prog(t, riseAt(rank.get(it.i)), riseAt(rank.get(it.i)) + riseD));
-        if (t >= O && t < riseAt(rank.get(it.i))) pf = 1;
-        if (pf >= 1) return;
-        k = Math.max(.001, Math.cos(Math.PI / 2 * pf ** 2.2));
-      } else { a = clamp(1 - prog(t, 200, 480) + prog(t, O + 150, O + 450)); if (a <= 0) return; pf = 0; }
-      g.save(); g.globalAlpha *= a;
-      if (m) { g.rotate(it.hinge); g.scale(1, k); g.rotate(-it.hinge); }
-      const light = m ? .95 * Math.sin(Math.PI * clamp(pf / .62)) * (pf > 0 && pf < .62 ? 1 : 0) : 0;
-      drawQ(g, q, {shade: m ? .8 * (1 - k) ** .8 : 0, light, edge: it.far});
-      g.restore();
-    });
-    g.restore();
-
-    // --- the hero: quarter 20 with its darts
-    const ret = m ? eIO(prog(t, rb0, rb1)) : 0, e = m ? eIO(prog(t, K.mv0, K.mv1)) * (1 - ret) : 0;
-    const rec = m ? eOut5(prog(t, K.c180, K.c180 + 170)) * e : 0;
-    const hs = lerp(u, L.qs, e) * (1 - .07 * rec) * (1 + .04 * prog(t, K.c180, O) * e), hx = lerp(c0.x, L.qx, e), hy = lerp(c0.y + Pm.y * u, L.qy, e);
-    const depth = m ? 4.6 * eOut(prog(t, hold0, hold0 + 520)) * (1 - ret) : 0;
-    g.save(); g.translate(hx + sh.x, hy + sh.y); g.rotate(sh.r); g.scale(hs, hs); g.translate(-Pm.x, -Pm.y);
-    const q0 = B.q[0];
-    if (depth > .05) { g.save(); g.translate(depth * 1.5, depth * 2.2); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill(q0.body); g.restore(); slab(g, q0.body, depth, '#222831'); }
-    drawQ(g, q0, {});
-    // rim light in the player colour around the wedge, once it stands alone
-    const rl = m ? eOut(prog(t, hold0, hold0 + 300)) * (1 - ret) : 0;
-    if (rl > .01) { g.save(); g.globalAlpha = rl; g.strokeStyle = pal.t; g.lineWidth = 1.6; g.lineJoin = 'miter'; g.stroke(q0.whole); g.restore(); }
-    // darts
-    darts.forEach((d, i) => { const last = real && i === darts.length - 1; drawDart(g, d.x, d.y, pal.c, {rot: last ? wobble(t, m) : 0}); });
-    // ripples: each dart lights the triple in turn, a crisp ring from its tip
-    g.save(); g.clip(q0.body);
-    [K.c60, K.c120, K.c180].forEach((at, i) => {
-      const p = prog(t, at, at + 460); if (p <= 0 || p >= 1) return;
-      const d = darts[i] ?? darts[0];
-      g.save(); g.globalAlpha = .45 * (1 - p) ** 2; g.fillStyle = PAPER; g.fill(q0.pieces[1].path); g.restore();
-      g.save(); g.globalAlpha = Math.min(1, 1.6 * (1 - p)); g.strokeStyle = PAPER; g.lineWidth = lerp(4.5, 1, p); g.beginPath(); g.arc(d.x, d.y, 3 + 27 * eOut(p), 0, TAU); g.stroke(); g.restore();
-    });
-    g.restore();
-    g.restore();
-
-    g.restore();
-    // --- the count
-    const outA = m ? 1 - eIn(prog(t, O, O + 120)) : 1 - prog(t, O, O + 150);
-    if (t >= K.c60 && outA > 0) {
-      const cur = t >= K.c180 ? 2 : t >= K.c120 ? 1 : 0, at = [K.c60, K.c120, K.c180][cur], sz = [F * .55, F * .74, F][cur], s = ['60', '120', '180'][cur];
-      const p = t - at;
-      let sc = 1, a = 1;
-      if (m) { sc = cur < 2 ? lerp(.7, 1, eBack(prog(p, 0, 220))) : p < 130 ? lerp(1.28, .985, eOut5(p / 130)) : lerp(.985, 1, eOut(prog(p, 130, 300))); sc *= 1 - .18 * (1 - outA); }
-      else a = prog(p, 0, 120);
-      txt(g, s, L.tx, L.ty, sz, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a: a * outA});
-      if (subS && cur === 2) { const q = m ? prog(p, 120, 340) : prog(p, 0, 150); txt(g, sub, L.tx, L.subY + (m ? (1 - eOut(q)) * 14 : 0), subS, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * outA}); }
-    }
-    // --- the name on a band in the player colour
-    if (t >= K.nm && outA > 0) {
-      const p = t - K.nm, w = m ? eOut5(prog(p, 0, 200)) : 1, off = m ? 1 - eOut(prog(p, 0, 260)) : 0, x0 = L.bandX0, x1 = W + 20;
-      const bw = (x1 - x0) * w, cut = L.land ? 22 : 0;
-      g.save(); g.globalAlpha = (m ? 1 : prog(p, 0, 150)) * outA;
-      g.beginPath(); g.moveTo(x0, L.bandY - bandH / 2); g.lineTo(x0 + bw, L.bandY - bandH / 2); g.lineTo(x0 + bw, L.bandY + bandH / 2); g.lineTo(x0 - cut, L.bandY + bandH / 2); g.closePath();
-      g.fillStyle = pal.c; g.fill(); g.clip();
-      txt(g, name, L.nx - off * W * .1, L.bandY, nameS, {fill: pal.i});
-      g.restore();
-    }
-  });
-  cx.done(END);
-}
-
-// ---------- tense: the double to hit lifts out of the board, everything else sinks into the shadow ----------
-// SVG inside the board's own <svg>, so it stays glued to the board if the page scrolls or turns; pointer-events none: the real board stays touchable.
-const DISC = r => `M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0Z`;
-function tense(cx) {
-  const f = cx.finish, svg = cx.svg;
-  if (!f || !svg.getBoundingClientRect().width) return;   // pad mode: the board is not on screen, the page's own "Finition" beats
-  const m = !cx.rm, pal = cx.pal(cx.who), SH = 'rgba(0,0,0,';
-  // geometry of the piece, in board units
-  let d, col, C, o, s, depthN = 4;
-  if (f.n === 25) { d = f.m === 2 ? DISC(R.bull) : DISC(R.obull) + DISC(R.bull); col = f.m === 2 ? '#d0262f' : '#14894e'; C = {x: 0, y: 0}; o = {x: 0, y: -1}; s = f.m === 2 ? 2.6 : 1.5; }
-  else {
-    const i = ORDER.indexOf(f.n), q = board().q[i], rings = f.m === 3 ? [1] : f.m === 2 ? [3] : [0, 2];
-    d = rings.map(k => q.pieces[k].path && sector(q.pieces[k].r1, q.pieces[k].r2, q.a0, q.a1)).join('');
-    col = q.pieces[rings[0]].fill; const rc = rings.length > 1 ? 85 : (q.pieces[rings[0]].r1 + q.pieces[rings[0]].r2) / 2;
-    C = {x: rc * Math.cos(q.am), y: rc * Math.sin(q.am)}; o = {x: Math.cos(q.am), y: Math.sin(q.am)}; s = f.m === 3 ? 1.9 : f.m === 2 ? 2.0 : 1.35;
-  }
-  const lift = f.n === 25 ? 0 : 14, shx = 3.4, shy = 5.2;
-  const plateD = f.n === 25 ? '' : (() => { const q = board().q[ORDER.indexOf(f.n)]; return sector(R.dOut, R.num, q.a0, q.a1); })();
-  const lab = f.n === 25 ? null : (() => { const q = board().q[ORDER.indexOf(f.n)]; return q; })();
-  const ns = 'http://www.w3.org/2000/svg';
-  const mk = (name, a = {}, parent) => { const e = cx.svgEl(name, a); parent?.appendChild(e); return e; };
-  const ov = cx.add(svg, mk('g', {'pointer-events': 'none'})); svg.insertBefore(ov, cx.hits);
-  cx.style(svg, {overflow: 'visible'});
-  svg.querySelectorAll('.aim').forEach(e => cx.style(e, {animation: 'none'}));   // the old blink is off while the piece is lifted
-  const T = (x, y, k = 1) => `translate(${x}px,${y}px) scale(${k})`;
-  const around = (k, x, y) => `translate(${x}px,${y}px) translate(${C.x}px,${C.y}px) scale(${k}) translate(${-C.x}px,${-C.y}px)`;
-  const final = around(s, o.x * lift, o.y * lift), start = around(1, 0, 0), DUR = 520, ease = 'cubic-bezier(.25,1.45,.45,1)';
-  const play = (el, a, b, extra = {}) => { el.style.transform = b; if (m) cx.anim(el, [{transform: a, ...extra.from}, {transform: b, ...extra.to}], {duration: extra.dur ?? DUR, easing: extra.ease ?? ease}); };
-  const fade = (el, a0, a1, dur, delay = 0) => { el.setAttribute('opacity', a1); if (m) cx.anim(el, [{opacity: a0}, {opacity: a1}], {duration: dur, delay, fill: 'backwards', easing: 'ease-out'}); else cx.anim(el, [{opacity: 0}, {opacity: a1}], {duration: 160, fill: 'backwards'}); };
-  // 1. everything sinks: a dark disc over the whole board
-  fade(mk('circle', {r: 216, fill: '#05070a'}, ov), 0, .45, 460);   // the player still has to touch this board: it stays readable
-  // 2. the number plate behind the label is repainted (hides the real label), the socket is dark
-  if (plateD) mk('path', {d: plateD, fill: BACK}, ov);
-  fade(mk('path', {d, fill: '#05070a', 'fill-rule': 'evenodd'}, ov), 0, .95, 220);
-  // 3. the lifted piece: hard shadow on the board, thickness, face, bright edge
-  const g = mk('g', {}, ov); g.style.transformOrigin = '0 0';
-  const sh = mk('path', {d, fill: SH + '.78)', 'fill-rule': 'evenodd'}, g); sh.style.transformOrigin = '0 0';
-  play(sh, 'translate(0px,0px)', `translate(${shx}px,${shy}px)`, {from: {opacity: 0}, to: {opacity: 1}});
-  for (let j = 6; j >= 1; j--) { const e = mk('path', {d, fill: '#3b4552', 'fill-rule': 'evenodd'}, g); e.style.transformOrigin = '0 0'; play(e, 'translate(0px,0px)', `translate(${.6 * j}px,${.88 * j}px)`); }
-  mk('path', {d, fill: mix(col, '#ffffff', .12), stroke: PAPER, 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'fill-rule': 'evenodd'}, g);
-  play(g, start, final);
-  // 4. its number grows and lights up (outside the disc, on the rim)
-  if (lab) {
-    // outside the rim, pulled in when it would leave the screen (landscape)
-    let lr = 190; for (let r = 212; r >= 150; r -= 2) { const p = cx.toScreen(r * Math.cos(lab.am), r * Math.sin(lab.am)), hw = 28 * cx.unit, hh = 17 * cx.unit; if (p.x - hw > 4 && p.x + hw < cx.W - 4 && p.y - hh > 4 && p.y + hh < cx.H - 4) { lr = r; break; } }
-    const L0 = {x: lab.lx, y: lab.ly}, L1 = {x: lr * Math.cos(lab.am), y: lr * Math.sin(lab.am)};
-    const lg = mk('g', {}, ov); lg.style.transformOrigin = '0 0';
-    const t = mk('text', {'text-anchor': 'middle', 'dominant-baseline': 'central', 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'font-size': 25, 'font-weight': 800}, lg);
-    t.style.fontFamily = FONT; t.textContent = f.n; t.style.fill = '#fff'; t.style.stroke = pal.c; t.style.strokeWidth = '3.4px';
-    lg.style.transform = T(L1.x, L1.y, 1.9);
-    if (m) {
-      cx.anim(lg, [{transform: T(L0.x, L0.y, 1)}, {transform: T(L1.x, L1.y, 1.9)}], {duration: DUR, easing: ease});
-      cx.anim(t, [{fill: '#f3efe2', strokeWidth: '0px'}, {fill: '#ffffff', strokeWidth: '3.4px'}], {duration: DUR, easing: 'ease-out'});
-    } else cx.anim(lg, [{opacity: 0}, {opacity: 1}], {duration: 160});
-  }
-  // one click when it lands, then nothing moves
-  const at = m ? 400 : 0;
-  cx.snd.noise({at, dur: 60, f: 1700, q: 2, vol: .3}); cx.snd.tone({at, f: 230, to: 90, dur: 130, vol: .35}); cx.snd.tone({at: at + 10, f: 1760, dur: 70, type: 'triangle', vol: .08});
-  cx.say(`Pour la manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`); cx.vibrate(18);
-}
-
-// ---------- lead: the rim becomes a track; the new leader overtakes the old one, then fills the whole rim ----------
-// Tapered arc: solid shape, a flat head at angle `head` (rad), a tail that thins out over `taper` degrees.
-const arcShape = (g, head, len, rc, w, col, taper = 80) => {
-  if (len < 1 * RAD) return; const n = Math.max(8, Math.ceil(len / (3 * RAD))), top = [], low = [];
-  for (let j = 0; j <= n; j++) {
-    const s = j / n, a = head - len + len * s, dist = len * s / RAD, h = w / 2 * clamp(dist / taper) ** .7;
-    top.push([a, rc + h]); low.push([a, rc - h]);
-  }
-  g.beginPath(); top.forEach(([a, r], j) => j ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r));
-  for (let j = n; j >= 0; j--) g.lineTo(Math.cos(low[j][0]) * low[j][1], Math.sin(low[j][0]) * low[j][1]);
-  g.closePath(); g.fillStyle = col; g.fill(); g.lineJoin = 'miter'; g.strokeStyle = INK; g.stroke();
-};
-function lead(cx) {
-  const m = !cx.rm, now = cx.lead?.now ?? cx.who, old = cx.lead?.old ?? (now + 1) % cx.names.length;
-  const cA = cx.pal(old).c, cB = cx.pal(now).c, c0 = cx.toScreen(0, 0), u = cx.unit;
-  const row = cx.rows[now], avg = row?.querySelector('.avg');
-  if (!svgVisible(cx)) return;
-  const TP = 1250, END = 2300, w = 26;
-  // Room around the board: the ring sits on the rim, pulled inward when the screen edge is too close (landscape),
-  // and the lane change at the top goes outward only if there is room above, inward otherwise
-  const roomAll = Math.min(c0.x, c0.y, cx.W - c0.x, cx.H - c0.y) / u, rc = Math.min(212, roomAll - w / 2 - 1);
-  const amp = c0.y / u > rc + 24 + w / 2 + 2 ? 24 : -24;
-  // the page's rim takes the colour of the next player, often the old leader's: grey it out so the arcs stand out
-  cx.style(cx.svg.querySelector('.rim'), {stroke: '#3a3f48'});
-  // head angles in degrees, clockwise from east: A slows down, B accelerates; they meet at the top (-90) around TP
-  const hA = t => -240 + 160 * eOut(prog(t, 0, 1800));
-  const hB = t => -430 + 560 * prog(t, 0, 1700) ** 1.26;
-  const grow = t => eOut(prog(t, 0, 380));
-  if (m) {
-    cx.canvas((g, t) => {
-      g.save(); g.translate(c0.x, c0.y); g.scale(u, u); g.lineWidth = 2;
-      const fill = prog(t, 1250, 1950), swing = Math.sin(Math.PI * prog(t, 800, 1800));
-      if (fill >= 1) {
-        const ro = lerp(rc + w / 2, Math.min(214, roomAll - 1), eIO(prog(t, 2000, 2250))), ri = rc - w / 2; g.fillStyle = cB; g.strokeStyle = INK; g.beginPath(); g.arc(0, 0, ro, 0, TAU); g.arc(0, 0, ri, 0, TAU, true); g.fill('evenodd');
-      } else {
-        arcShape(g, hA(t) * RAD, 75 * RAD * grow(t), rc, w, cA);
-        // B: its lane swings out while it passes A, its body lengthens until it closes the ring
-        const lenB = (70 + 290 * eIn(fill)) * RAD * grow(t), pts = 60;
-        g.save();
-        const head = hB(t) * RAD, rB = a => rc + amp * swing * Math.max(0, Math.cos((((a / RAD + 90) % 360 + 540) % 360 - 180) / 75 * Math.PI / 2)) ** 2;
-        // draw B as a polygon with a radius that depends on the angle (lane change only around the top)
-        const taper = 80, n = Math.max(8, Math.ceil(lenB / (3 * RAD))), top = [], low = [];
-        for (let j = 0; j <= n; j++) { const sB = j / n, a = head - lenB + lenB * sB, dist = lenB * sB / RAD, h = w / 2 * clamp(dist / taper) ** .7, r = rB(a); top.push([a, r + h]); low.push([a, r - h]); }
-        if (lenB > RAD) {
-          g.beginPath(); top.forEach(([a, r], j) => j ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r));
-          for (let j = n; j >= 0; j--) g.lineTo(Math.cos(low[j][0]) * low[j][1], Math.sin(low[j][0]) * low[j][1]);
-          g.closePath(); g.fillStyle = cB; g.fill(); g.strokeStyle = INK; g.stroke();
-        }
-        g.restore();
-      }
-      g.restore();
-    });
-  } else {
-    cx.canvas((g, t) => { g.save(); g.translate(c0.x, c0.y); g.scale(u, u); g.globalAlpha = prog(t, 0, 160) * (1 - prog(t, END - 200, END)); g.fillStyle = cB; g.beginPath(); g.arc(0, 0, rc + w / 2, 0, TAU); g.arc(0, 0, rc - w / 2, 0, TAU, true); g.fill('evenodd'); g.restore(); });
-  }
-  // the leader's row: the average gives way to "Devant …", and the row steps forward once
-  cx.at(m ? TP : 0, () => {
-    cx.text(avg, `Devant ${cx.names[old]}`);
-    cx.style(avg, {font: '800 16px/15px var(--cond)', color: 'var(--ink)'});   // line height kept at the row's own 15 px
-    const slot = row?.children[2], cur = slot?.textContent.trim();
-    if (slot && (!cur || cur === 'Au lancer')) { cx.cls(slot, 'tag'); cx.text(slot, 'En tête'); cx.style(slot, {background: 'var(--c)', color: 'var(--ci)'}); }
-  });
-  if (m && row) cx.anim(row, [{transform: 'none'}, {transform: 'none', offset: .53}, {transform: 'translateX(14px)', offset: .58, easing: 'cubic-bezier(.2,.9,.3,1)'}, {transform: 'translateX(14px)', offset: .87}, {transform: 'none'}], {duration: END});
-  const sd = cx.snd;
-  if (m) { sd.noise({at: 780, dur: 380, f: 400, to: 2400, q: 1.2, vol: .12}); sd.tone({at: TP - 60, f: 587, dur: 150, type: 'triangle', vol: .2}); sd.tone({at: TP + 100, f: 880, dur: 190, type: 'triangle', vol: .2}); sd.tone({at: 1950, f: 196, to: 150, dur: 140, vol: .22}); }
-  else { sd.tone({f: 587, dur: 150, type: 'triangle', vol: .18}); sd.tone({at: 150, f: 880, dur: 190, type: 'triangle', vol: .18}); }
-  cx.say(`${cx.names[now]} passe en tête, devant ${cx.names[old]}`);
-  cx.done(m ? END : 1900);
-}
-const svgVisible = cx => cx.svg.getBoundingClientRect().width > 0;
 
 const norm180 = a => { a %= TAU; return a > Math.PI ? a - TAU : a <= -Math.PI ? a + TAU : a; };
 // ---------- win: three forces, one winning piece ----------
@@ -459,7 +167,7 @@ function win(cx) {
     (att.get(tgt) ?? att.set(tgt, []).get(tgt)).push(d);
   });
   // --- the screen: sizes of the plate and of every text, decided once
-  const W = cx.W, Hh = cx.H - barH(), land = W > Hh * 1.15, fitM = (s, maxW, maxS) => Math.min(maxS, maxW / (twm(s, 100) / 100)), fitI = (s, maxW, maxS, sw = .09) => Math.min(maxS, maxW / (twm(s, 100) / 100 + sw));
+  const W = cx.W, Hh = cx.H, land = W > Hh * 1.15, fitM = (s, maxW, maxS) => Math.min(maxS, maxW / (twm(s, 100) / 100)), fitI = (s, maxW, maxS, sw = .09) => Math.min(maxS, maxW / (twm(s, 100) / 100 + sw));
   const stack = (items, y0, y1) => { const tot = items.reduce((a, b) => a + b.h, 0); let y = y0 + (y1 - y0 - tot) / 2; return items.map(it => { const c = y + it.h / 2; y += it.h; return c; }); };
   const mk = (wmax, hmax) => { if (G.disc) { const D = Math.min(wmax, hmax); return {w: D, h: D, sx: D / G.chord, sy: D / G.hu}; } const sx = wmax / G.chord, sy = Math.min(sx * 1.3, hmax / G.hu); return {w: wmax, h: G.hu * sy, sx, sy}; };
   const gap = Hh * .03, colX = land ? W * .755 : W / 2, colW = land ? W * .45 : W * .92;
@@ -646,7 +354,7 @@ const padBoard = (g, c0, u, rimCol, a) => { if (a <= 0) return; const B = board(
 
 // The screen for a short scene: the zone opposite to the segment (the other half of the screen in portrait, the side away from the board in landscape), above "Raté" and "Annuler"
 function zoneOf(cx, c0, u, pad = 36) {
-  const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10, P = {x: c0.x + u * (cx.x ?? 0), y: c0.y + u * (cx.y ?? 0)}, ru = u * R.rim;
+  const W = cx.W, H = cx.H, Hh = H, land = W > H * 1.15, M = 10, P = {x: c0.x + u * (cx.x ?? 0), y: c0.y + u * (cx.y ?? 0)}, ru = u * R.rim;
   const tops = ['missBtn', 'undoBtn'].map(i => document.getElementById(i)?.getBoundingClientRect().top).filter(v => v > 40), bot = Math.min(Hh, ...tops);
   let zone;
   if (land) { const bx = c0.x + ru + 14; zone = c0.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: bot - 2 * M} : {x: M, y: M, w: c0.x - ru - 14 - M, h: bot - 2 * M}; }
@@ -912,5 +620,5 @@ function expr(cx) {
   cx.done(len);
 }
 
-PACKS.a = {name: 'Cible', s180, tense, win, lead, double: hit, triple: hit, expr};
+PACKS.a = {name: 'Cible', win, double: hit, triple: hit, expr};
 })();

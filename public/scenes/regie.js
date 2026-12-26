@@ -357,7 +357,6 @@ function wipeBand(g, W, H, p, col) {
 
 // ---------- the dart replay shared by 180 and win ----------
 const SPIN = .021;
-const barH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pbh')) || 0;
 const camFromPos = (pos, c, extra) => { const v = sub(pos, c), d = vlen(v); return cam({c, d, th: Math.acos(clamp(v[2] / d, -1, 1)), ph: Math.atan2(v[1], v[0]), ...extra}); };
 // Frame a set of world points inside a screen area: same viewpoint, zoom and off-axis centre chosen so that they fill it (never beyond zmax)
 function fitCam(spec, pts, area, W, H, zmax = 2.2) {
@@ -402,7 +401,7 @@ function s180(cx) {
 
   let L = null, digits = null, nameT = null, maxT = null, bandP = 0;
   const layout = (W, H) => {
-    const land = W > H * 1.15, Hh = H - barH(), inner = land ? {x: W * .58 + 14, y: 14, w: W * .42 - 28, h: Hh - 28} : {x: 14, y: Hh * .575 + 14, w: W - 28, h: Hh * .425 - 28};
+    const land = W > H * 1.15, Hh = H, inner = land ? {x: W * .58 + 14, y: 14, w: W * .42 - 28, h: Hh - 28} : {x: 14, y: Hh * .575 + 14, w: W - 28, h: Hh * .425 - 28};
     const dBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h * (cx.sub ? .52 : .6)}, nBox = {x: inner.x, y: inner.y + inner.h * (cx.sub ? .69 : .66), w: inner.w, h: inner.h * (cx.sub ? .31 : .34)};
     const dg = flapText('180', dBox, {asp: 1.3}), nm = nameFlaps(name, nBox, {maxLines: 2, wcap: dg.w * .8});
     const dEnd = spin(dg.cells, T.dig, {step: 55, flips: k => 6 + 2 * k, seed: 3});
@@ -508,7 +507,7 @@ function win(cx) {
 
   let L = null, nameT = null, subT = null, callT = null, lineT = null;
   const layout = (W, H) => {
-    const land = W > H * 1.15, Hh = H - barH(), bandTop = Hh * BF;
+    const land = W > H * 1.15, Hh = H, bandTop = Hh * BF;
     const inner = land ? {x: W * .58 + 18, y: 16, w: W * .42 - 36, h: Hh - 32} : {x: 14, y: bandTop + 18, w: W - 28, h: Hh - bandTop - 30};
     // the sentence is one plate across the whole width, the call above it and the true line under it; the first name takes the rest of the height
     const sb = plateText(['GAGNE LA MANCHE'], {x: inner.x, y: inner.y, w: inner.w, h: inner.h}, {cap: inner.h * .22});
@@ -796,7 +795,7 @@ const stackCells = (pl, cxm, top) => { const gp = pl.fs * .1; pl.cells.forEach(c
 
 // The screen as the double, triple and expr scenes use it: the zone opposite the segment (the other half of the board's half in portrait, the part right of the board in landscape)
 function zoneOf(cx) {
-  const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10;
+  const W = cx.W, H = cx.H, Hh = H, land = W > H * 1.15, M = 10;
   const P = cx.toScreen(cx.x ?? 0, cx.y ?? 0), Cb = cx.toScreen(0, 0), Eb = cx.toScreen(R.rim, 0), ru = Math.hypot(Eb.x - Cb.x, Eb.y - Cb.y);
   // never over "Raté" and "Annuler": the zone stops above them
   const tops = ['missBtn', 'undoBtn'].map(i => document.getElementById(i)?.getBoundingClientRect().top).filter(v => v > 40), bot = Math.min(Hh, ...tops);

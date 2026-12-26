@@ -1,10 +1,11 @@
 // Kit of the animated scenes of the app (the style "Mélange"). Packs: cible.js (PACKS.a), regie.js (PACKS.c), melange.js (PACKS.m):
-//   PACKS.a / PACKS.c = {name, ...scenes}; each scene is (cx) => void, and cx.stop() cancels everything it made. PACKS.m only has the fused win; the page picks A or C for the rest (mixPack in index.html).
+//   PACKS.a = {name, win, double, triple, expr}, PACKS.c = {name, s180, tense, win, lead, double, triple, expr}; each scene is (cx) => void, and cx.stop() cancels everything it made.
+//   PACKS.m only has the fused win; the page picks A or C for each moment (mixPack in index.html: the 180, match point and lead scenes only exist in C).
 // The page loads these files with `defer` and reads window.Kit / window.PACKS when it plays a scene, never at load: if they are missing, the page plays its plain bands.
 // All times are in ms. Scene time 0 = the moment the dart lands. Nothing here touches the game state.
 //
 // SCENE CONTRACT. Every scene gets the common cx below; the extra fields depend on the scene.
-//   key, pack         scene key ('s180'...), letter of the pack that plays it ('a' | 'c' | 'm' (the fused win) | 'stub')
+//   key, pack         scene key ('s180'...), letter of the pack that plays it ('a' | 'c' | 'm' (the fused win))
 //   names, who, pal(i) player names, index of the player concerned, pal(i) = {c solid, i ink on it, t tint}
 //   toScreen(x, y)    board units (1 = 1 mm, centre 0,0, y down) to screen px;   unit = px per board unit;   svg, hits, rows, darts, scores, sum, rm (reduced motion)
 //   W, H, layer, summit, canvas, anim, at, wait, style, cls, add, svgEl, text, on, done, stop, snd, vibrate: see below
