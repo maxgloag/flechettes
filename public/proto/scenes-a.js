@@ -490,7 +490,6 @@ function win(cx) {
     if (tip.sx != null) { tip.xt = (tip.sx - pl.cx) / pl.sx; tip.yt = (tip.sy - pl.cy) / pl.sy; }
   }
   const cs = Math.cos(G.psi0), sn = Math.sin(G.psi0), endB = {x: G.C.x + tip.xt * cs - tip.yt * sn, y: G.C.y + tip.xt * sn + tip.yt * cs}, Pend = {x: pl.cx, y: pl.cy};
-  if (window.__dbg) console.error('DBGW', JSON.stringify({W, Hh, H: cx.H, FL, callY, nameY, subY, lineY, nameS, subS, lineS, pl: {cx: pl.cx, cy: pl.cy, w: pl.w, h: pl.h}, dsE}));
   // --- timeline
   const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + T.hold, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
   // --- sounds
@@ -506,7 +505,6 @@ function win(cx) {
     sd.tone({at: out0 + 520, f: 100, to: 56, dur: 220, vol: .35}); sd.noise({at: out0 + 520, dur: 120, type: 'lowpass', f: 700, vol: .25});
   } else { sd.tone({at: 700, f: 523, dur: 200, type: 'triangle', vol: .15}); sd.tone({at: nm0, f: 784, dur: 260, type: 'triangle', vol: .16}); }
   cx.say(`${cx.names[who]} gagne la manche`); cx.vibrate([30, 40, 70]); cx.at(nm0, () => cx.vibrate(40));
-  const ink = FL === 3 ? pal.i : PAPER, soft = FL === 3 || (FL === 2 && false);
   cx.canvas((g, t) => {
     const Wc = g.canvas.clientWidth, Hc = g.canvas.clientHeight, k = FL === 3 ? 2 : 1, s0 = shake(t, real && m), sh = {x: s0.x * k, y: s0.y * k, r: s0.r * k};
     const bgA = m ? eOut(prog(t, rel0, rel0 + 350)) * (1 - eIO(prog(t, out0 + 260, ret1))) : prog(t, rel0, rel0 + 250) * (1 - prog(t, out0 + 200, ret1));
@@ -562,7 +560,6 @@ function win(cx) {
     if (FL === 3 && m && !back) drawParts(front);
     // --- the words
     const fin_ = (at, ms = 150) => (m ? 1 : prog(t, at, at + ms)) * (t >= at ? 1 : 0) * outA, pop = at => m ? lerp(1.16, 1, eOut5(prog(t - at, 0, 130))) : 1;
-    const onCol = FL === 3 ? 'col' : 'dark';
     if (t >= piv1 - 200) { const a = (m ? prog(t, piv1 - 200, piv1 - 60) : prog(t, piv1 - 200, piv1)) * outA; txt(g, call, colX, callY, callS, FL === 3 ? {fill: pal.i, a} : {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a}); }
     if (t >= nm0) {
       const sc = pop(nm0), a = fin_(nm0);
@@ -681,7 +678,6 @@ function hit(cx) {
   let Wp = L === 4 ? Wp4 : L === 3 ? Math.min(Wref * .96, Math.max(Wref * .74, F * r2 / .72)) : F * r2 / (L === 2 ? .72 : .7), Hp = HK * F;
   if (G.disc) { const D = Math.min(Hp, Wp); Wp = Hp = D; F = D * .66 / r2; }
   const topMode = L >= 3 && (L === 4 ? top4 : !room(F, Wp, 3));
-  if (window.__dbg) console.error('DBG', JSON.stringify({L, F, F4, Wp, Hp, zone, topMode, Wref, bot, r2, u, P}));
   // ----- where it ends up
   let dest;
   const lineAbove = L <= 2 && P.y > c0.y + 8;
@@ -843,7 +839,7 @@ function expr(cx) {
     }
     g.fillStyle = face; g.fill(P); g.save(); g.globalAlpha *= edgeA; g.strokeStyle = edge; g.lineWidth = L === 3 ? 3.2 : 2.4; g.lineJoin = 'round'; g.stroke(P); g.restore();
     // the engraving: the whole name on one line at first, then the final lines
-    const ta = m ? prog(t, 40, 200) * (1 - prog(ec, .4, .9)) : 1, x = reflow ? prog(e, .35, .65) : 1, fs1 = lerp(f0, oneF, clamp(e)), fsN = lerp(f0, F, clamp(e));
+    const ta = m ? prog(t, 40, 200) * (1 - prog(ec, .4, .9)) : 1, x = reflow ? prog(e, .4, .55) : 1, fs1 = lerp(f0, oneF, clamp(e)), fsN = lerp(f0, F, clamp(e));
     const sty = {fill: ink, shadow: L >= 4 ? null : INK};
     if (reflow ? x < 1 : true) { g.save(); g.globalAlpha *= ta * (reflow ? 1 - x : 1); bandText(g, up, fs1, kap, 0, sty); g.restore(); }
     if (reflow && x > 0) {
