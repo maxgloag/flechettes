@@ -90,8 +90,9 @@ test('win strength: simple, fine (finish of 60+, or an opponent one dart from th
 });
 test('win strength: an opponent one dart from the finish makes it fine, 100 and more makes it huge, 170 is a big fish', () => {
   const t180 = [T(20), T(20), T(20)], base = (start, pastA, pastB, finish) => { const s = leg(pastA, pastB, {start}); s.darts.push(...finish); return api.winForce(s); };
-  const near = base(40, [[M, M, M]], [[S(1), S(1), S(1)]], [D(20)]);   // Bob on 37... after one visit of 3: 37 is not a one-visit finish? 37 = S5 + D16: yes
-  assert.equal(near.level, 2); assert.equal(near.line, 'il restait 37 à Bob');
+  const near = base(40, [[M, M, M]], [[S(1), S(1), S(2)]], [D(20)]);   // Bob on 36 = D18
+  assert.equal(near.level, 2); assert.equal(near.line, 'il restait 36 à Bob');
+  assert.equal(base(40, [[M, M, M]], [[S(1), S(1), S(1)]], [D(20)]).level, 1);   // Bob on 37: two darts away, a simple win
   assert.equal(base(40, [[M, M, M]], [[M, M, M]], [D(20)]).line, 'il restait 40 à Bob');
   const big = base(120, [[M, M, M]], [[S(1), S(1), S(1)]], [T(20), S(20), D(20)]);
   assert.equal(big.level, 3); assert.equal(big.line, 'finition de 120'); assert.equal(big.call, 'Game shot');
