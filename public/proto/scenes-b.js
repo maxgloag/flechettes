@@ -503,7 +503,7 @@ function win(cx) {
     // --- force 3: the foam spills over, a puddle on the counter and a clean tongue down the front. It never reaches the texts (they start under it).
     const mxS = sx(mx);
     if (FL === 3 && t > T.clac + 20) {
-      const o1 = eOut(prog(t, T.clac + 40, T.clac + 300)), o2 = eOut5(prog(t, T.clac + 120, T.clac + 700)), tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 19 * ms + 3 * u, w1 = 11 * ms + 2 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
+      const o1 = m ? eOut(prog(t, T.clac + 40, T.clac + 300)) : 1, o2 = m ? eOut5(prog(t, T.clac + 120, T.clac + 700)) : 1, tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 19 * ms + 3 * u, w1 = 11 * ms + 2 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
       g.fillStyle = FOAM_S; g.beginPath(); g.ellipse(tx + 4 * u, baseY + 11 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
       g.fillStyle = FOAM; g.beginPath(); g.ellipse(tx, baseY + 8 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
       if (yEnd - topY > w1 * 2) {
@@ -775,7 +775,7 @@ const unitBox = (offs, shape, th = .06) => {
 };
 // where the mats lie when they land (a crooked pile), and, from force 3 on, where the fan ends up [dx, dy, deg] relative to the last mat
 const STK = {2: [[-.09, -.05, -8], [0, 0, 3.5]], 3: [[-.1, -.06, -8], [.07, .06, 6], [0, 0, -3.5]]};
-const FAN = {3: {2: [[-.27, -.03, -15], [0, 0, 3]], 3: [[-.26, 0, -15], [.26, .04, 13], [0, 0, 3]]}, 4: {2: [[-.34, -.05, -18], [0, 0, 3]], 3: [[-.31, 0, -17], [.31, .05, 15], [0, 0, -3]]}};
+const FAN = {3: {2: [[-.21, -.03, -14], [0, 0, 3]], 3: [[-.2, 0, -14], [.2, .04, 12], [0, 0, 3]]}, 4: {2: [[-.3, -.05, -17], [0, 0, 3]], 3: [[-.27, 0, -16], [.27, .05, 14], [0, 0, -3]]}};
 const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;
 const MG = document.createElement('canvas').getContext('2d');
 const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return MG.measureText(s).width; };
@@ -936,9 +936,9 @@ function expr(cx) {
     return best;
   };
   const Y = lay(Wc), Hc = Math.min(Y.H, Hmax), D = {x: z.x + z.w / 2, y: z.y + z.h / 2 - th * .25}, fr = -.025;
-  const T = 440, ex = 165, tC = len - ex, sideIn = land ? -1 : (E.P.x < E.c0.x ? -1 : 1), AMP = .03 + .012 * L;
+  const T = 400, ex = 165, tC = len - ex, sideIn = land ? -1 : (E.P.x < E.c0.x ? -1 : 1), AMP = .03 + .012 * L;
   const dirX = land ? -1 : -sideIn, exitVec = {x: dirX < 0 ? -(D.x + Wc / 2 + 30) : W - (D.x - Wc / 2) + 30, y: 0};
-  const ts = cx.strike(2, L, {at: 330, gap: 110}); cx.snd.noise({at: tC, dur: ex, f: 700, to: 2600, q: .9, vol: .06});
+  const ts = cx.strike(2, L, {at: 290, gap: 110}); cx.snd.noise({at: tC, dur: ex, f: 700, to: 2600, q: .9, vol: .06});
   const content = g => {
     const {ls, F, Fg, gls, nameH, glH, pad} = Y, top = -(nameH + glH) / 2; let yy = top;
     ls.forEach((s, i) => { txt(g, s, 0, yy + F * CAP / 2, F, {fill: pal.i}); yy += F * CAP + F * .2; });
@@ -953,10 +953,10 @@ function expr(cx) {
   cx.canvas((g, t) => {
     const base = {x: D.x, y: D.y, w: Wc, h: Hc, shape: 'rect', th, pal, content};
     if (!m) { coaster(g, {...base, rot: fr, face: 'solid', a: Math.min(prog(t, 0, 130), 1 - prog(t, len - 130, len - 10))}); return; }
-    const p = prog(t, 0, T), th2 = Math.PI * eIO(prog(t, 70, 400)), q = p * p, e = prog(t, tC, len - 6) ** 2.2;
+    const p = prog(t, 0, T), th2 = Math.PI * eIO(prog(t, 60, 360)), q = p * p, e = prog(t, tC, len - 6) ** 2.2;
     g.save(); g.translate(exitVec.x * e, 0);
     const tau = t - T;
-    coaster(g, {...base, rot: fr + (1 - p) * (.16 * -sideIn), sc: t < T ? 1 + 1.0 * (1 - q) : 1 + AMP * Math.exp(-tau / 42), sy: Math.cos(th2), lift: t < T ? 1.2 * (1 - q) : 0, face: th2 < Math.PI / 2 ? 'back' : 'solid'});
+    coaster(g, {...base, rot: fr + (1 - p) * (.16 * -sideIn), sc: t < T ? 1 + .75 * (1 - q) : 1 + AMP * Math.exp(-tau / 42), sy: Math.cos(th2), lift: t < T ? 1.1 * (1 - q) : 0, face: th2 < Math.PI / 2 ? 'back' : 'solid'});
     g.restore();
   });
   cx.done(len);
