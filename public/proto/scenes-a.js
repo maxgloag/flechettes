@@ -425,7 +425,7 @@ const norm180 = a => { a %= TAU; return a > Math.PI ? a - TAU : a <= -Math.PI ? 
 // 3 huge: the impact throws the pieces at the screen, a few huge ones pass in front, and the winning piece comes at us until it fills the screen in the player's colour.
 // The piece leaves for its place as soon as the board gives way: nothing waits.
 const seeded = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-const WT = {1: {rel: 200, a: 160, b: 680, hold: 2900}, 2: {rel: 150, a: 100, b: 640, hold: 3000}, 3: {rel: 120, a: 200, b: 760, hold: 3200}};
+const WT = {1: {rel: 200, a: 160, b: 680}, 2: {rel: 150, a: 100, b: 640}, 3: {rel: 120, a: 200, b: 760}};
 function win(cx) {
   const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase(), FL = clamp(Math.round(cx.force?.level) || 1, 1, 3), T = WT[FL];
   const call = String(cx.call || 'Game shot').toUpperCase(), line = String(cx.force?.line || '').toUpperCase(), GL = 'GAGNE LA MANCHE';
@@ -492,7 +492,7 @@ function win(cx) {
   const segLabel = G.disc ? 'BULL' : (['', '', 'D', 'T'][fin.m] ?? '') + fin.n, labS = FL === 2 ? Math.min(fitI(segLabel, pl.w * .62, 999), pl.h * .62 / CAP) : 0;
   const cs = Math.cos(G.psi0), sn = Math.sin(G.psi0), endB = {x: G.C.x + tip.xt * cs - tip.yt * sn, y: G.C.y + tip.xt * sn + tip.yt * cs}, Pend = {x: pl.cx, y: pl.cy};
   // --- timeline
-  const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + T.hold, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
+  const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + (line ? 800 : 500) + 2500 + 80, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
   // --- sounds
   const sd = cx.snd, big = FL === 3 ? 1.35 : 1;
   sd.tone({f: 120, to: 44, dur: 260, vol: .42 * big}); sd.noise({dur: 100, type: 'lowpass', f: 800, vol: .3 * big});
@@ -671,7 +671,7 @@ const LV = {
   4: {A: 190, H: 220, ov: 1.0, rt: 170, vib: 380, dep: 12, f0: .42, g0: .35, ds: 1,  tw: .86, wr: 1}
 };
 function hit(cx) {
-  const L = cx.force.level, K = LV[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
+  const L = cx.force.level, K = LV[L], m = !cx.rm, len = cx.len, pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
   const vr = L <= 2 && cx.variant === 1;
   const {vis, c0, u} = placement(cx), G = segPiece(cx.m, cx.n, Math.hypot(cx.x, cx.y)), wire = wireOf(G), Z = zoneOf(cx, c0, u, Math.max(22, G.hu * u / 2 + 12)), {W, land, M, P, zone, bot} = Z;
   const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
@@ -679,9 +679,12 @@ function hit(cx) {
   const Wref = land ? zone.w : W - 2 * M, Cs = {x: c0.x + u * G.C.x, y: c0.y + u * G.C.y}, r2 = twm('00', 100) / 100;
   const rr = Math.max(...tot.map(s => twm(String(s), 100) / 100)) + .09;       // widest total per unit of font size, outline included
   // ----- sizes. F = font size of the total at the last strike. The four levels hang on F4, so that a tight half never makes force 4 smaller than force 3
-  const Fl = lv => clamp(Wref * [.052, .066, .08, .085][lv - 1], 18, 36), lineH = lv => line ? Fl(lv) * 1.12 : 0, lg = 3, ds = lv => LV[lv].ds * u;
+  const Fl = lv => clamp(Wref * [.052, .066, .08, .085][lv - 1], 18, 36), lg = 3, ds = lv => LV[lv].ds * u;
+  // The line under the plate: capitals 26 px high at least (a 37 px body), the same at every force; two lines when one is too wide for that (or one line shrunk to fit if two would not do)
+  const emOf = s => twm(s, 100) / 100 + .09, one = line ? Wref / emOf(line) : 0, two = line && one < 26 / CAP ? splitName(line) : [line];
+  const lns = two.length > 1 && Wref / Math.max(...two.map(emOf)) > one * 1.05 ? two : [line], LF = line ? Math.min(26 / CAP, Wref / Math.max(...lns.map(emOf))) : 0, lineH = () => line ? LF * 1.12 * lns.length : 0;
   const HK = lv => G.disc || lv < 4 ? 1.02 : .84, sp = lv => 2.3 * LV[lv].dep;  // plate height per font size (force 4 hugs its number); room kept for the shadow
-  const below = lv => Math.max(line ? lg + lineH(lv) : 0, sp(lv));              // under the plate: the line, or the room of its shadow (the line is written over it)
+  const below = lv => Math.max(line ? lg + lineH() : 0, sp(lv));              // under the plate: the line, or the room of its shadow (the line is written over it)
   const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // dart on the top edge: it rises above it
   // The dart stands at the bottom left of a plate, the total sits right of it (the plate narrows towards its inner edge): never one over the other
   const rho = G.disc ? 1 : G.r1 / G.r2, hw = (w, yf) => w / 2 * (1 - (1 - rho) * yf);
@@ -704,11 +707,11 @@ function hit(cx) {
   let dest;
   const lineAbove = L <= 2 && P.y > c0.y + 8;
   if (L >= 3) {
-    const rs = tm ? rise(L) : 0, gh = rs + Hp + (line ? lg + lineH(L) : 0), blk = Math.max(gh, rs + Hp + sp(L)), y0 = zone.y + (zone.h - blk) / 2 + rs;
+    const rs = tm ? rise(L) : 0, gh = rs + Hp + (line ? lg + lineH() : 0), blk = Math.max(gh, rs + Hp + sp(L)), y0 = zone.y + (zone.h - blk) / 2 + rs;
     dest = {x: land ? zone.x + zone.w / 2 : W / 2, y: y0 + Hp / 2};
   } else {
     let vx = c0.x - P.x, vy = c0.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 4) { vx = 0; vy = -1; } else { vx /= vl; vy /= vl; }
-    const lh = line ? lineH(L) + 6 : 0, place = (ax, ay) => {
+    const lh = line ? lineH() + 6 : 0, place = (ax, ay) => {
       const off = L === 1 ? (Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2) * (vr ? 1.9 : .85) : Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2 + 14 + (G.disc ? 8 * u : 0);
       return {x: clamp(Cs.x + ax * off, M + Wp / 2, W - M - Wp / 2), y: clamp(Cs.y + ay * off, M + Hp / 2 + (lineAbove ? lh : 0), bot - M - Hp / 2 - (lineAbove ? 0 : lh))};
     };
@@ -732,6 +735,7 @@ function hit(cx) {
       const cw = hop(t, 0), w = Math.min(s.w, zone.w), h = Math.min(s.h, zone.h);   // (faded in with the first hop, the plate starts on its segment)
       s.x = lerp(s.x, clamp(s.x, zone.x + w / 2, zone.x + zone.w - w / 2), cw); s.y = lerp(s.y, clamp(s.y, zone.y + h / 2, zone.y + zone.h - h / 2), cw); s.w = lerp(s.w, w, cw); s.h = lerp(s.h, h, cw);
     }
+    const dr = 1 + .02 * eIO(prog(t, ts[n - 1] + K.H, tRet)); s.w *= dr; s.h *= dr;   // a long hold is never frozen: the piece swells by 2 % while it waits
     const ret = eInP(prog(t, tRet, tSlam)); if (ret > 0) for (const q of KEYS) s[q] = lerp(s[q], base[q], ret);
     s.ret = ret; return s;
   };
@@ -753,7 +757,7 @@ function hit(cx) {
   if (L === 4) ts.forEach((tk, k) => { for (let j = 1; j <= 3; j++) sd.noise({at: tk + 40 + j * 90, dur: 30, f: 1500 + j * 450, q: 2, vol: .05 + .03 * wAmp(k)}); });
   cx.at(tSlam, () => { if (L >= 3) cx.vibrate([20]); });
   if (real && m) { cx.style(mine.el, {visibility: 'hidden'}); cx.at(tSlam, () => cx.style(mine.el, {visibility: 'visible'})); }
-  const lineS = Fl(L), flights = L >= 3 ? PAPER : pal.c;
+  const flights = L >= 3 ? PAPER : pal.c;
   cx.canvas((g, t) => {
     const sh = shake(t, real && m), s = m ? stateAt(t) : {...stage[n - 1], ret: 0}, vs = L >= 3 ? [.38, .55][L - 3] : 0;
     const veil = m ? vs * eOut(prog(t, ts[0] - 40, ts[0] + 160)) * (1 - s.ret) : vs * (t > ts[0] && t < tRet ? 1 : 0), fade = m ? 1 : (t < ts[0] ? 0 : t < ts[0] + 120 ? prog(t, ts[0], ts[0] + 120) : t > tRet ? 1 - prog(t, tRet, tRet + 120) : 1);
@@ -798,9 +802,11 @@ function hit(cx) {
       }
       // the one line of text, glued under the plate
       if (line && last >= 0 && s.ret < .3) {
-        const q = prog(t - ts[n - 1], 0, 120), fs = fitInk(g, line, W - 2 * M, lineS), yy = L >= 3 ? dest.y + Hp / 2 + lg + lineH(L) / 2 : lineAbove ? dest.y - Hp / 2 - 6 - lineH(L) / 2 : dest.y + Hp / 2 + 6 + lineH(L) / 2;
-        const lx = clamp(dest.x, M + fs * tw(g, line, 100) / 100 / 2, W - M - fs * tw(g, line, 100) / 100 / 2);
-        if (q > 0) txt(g, line, lx, yy, fs, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * (1 - prog(s.ret, .1, .3))});
+        const q = prog(t - ts[n - 1], 0, 120), yy = L >= 3 ? dest.y + Hp / 2 + lg + lineH() / 2 : lineAbove ? dest.y - Hp / 2 - 6 - lineH() / 2 : dest.y + Hp / 2 + 6 + lineH() / 2;
+        lns.forEach((ln, i) => {
+          const fs = fitInk(g, ln, Wref, LF), hw = fs * tw(g, ln, 100) / 100 / 2, lx = clamp(dest.x, (land ? zone.x : M) + hw, (land ? zone.x + zone.w : W - M) - hw);
+          if (q > 0) txt(g, ln, lx, yy + (i - (lns.length - 1) / 2) * LF * 1.12, fs, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * (1 - prog(s.ret, .1, .3))});
+        });
       }
     }
   });
@@ -831,7 +837,7 @@ function bandText(g, str, size, kap, d, o = {}) {
   return tot;
 }
 function expr(cx) {
-  const {name, sub, id} = cx.expr, L = clamp(Math.round(cx.expr.level) || 1, 1, 4), K = EX[L], m = !cx.rm, len = Kit.DUR.expr, pal = cx.pal(cx.who);
+  const {name, sub, id} = cx.expr, L = clamp(Math.round(cx.expr.level) || 1, 1, 4), K = EX[L], m = !cx.rm, len = cx.len, pal = cx.pal(cx.who);
   const {vis, c0, u} = placement(cx), rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t, Z = zoneOf(cx, c0, u), {W, land, M, zone} = Z;
   const Wref = land ? zone.w : W - 2 * M, up = String(name).toUpperCase(), sp = 2.3 * K.dep;
   // ----- the final plate: one or two lines of name, the gloss under them, all in the plate
@@ -874,7 +880,8 @@ function expr(cx) {
     const lift = m ? eOut(prog(t, 60, 260)) * (1 - ec) : 1, depth = K.dep * lift, pos = {x: lerp(Pr.x, dest.x, e), y: lerp(Pr.y, dest.y, e)};
     if (id === 'nails' && m && t > T1 && t < tC) { const age = t - T1, k = Math.exp(-age / 200); pos.x += Math.sin(age * .09) * 4 * k; }
     const P = poly(kap, Lc, h), edgeA = m ? prog(t, 30, 160) * (1 - prog(ec, .6, 1)) : 1;
-    g.save(); g.globalAlpha *= fadeA; g.translate(pos.x, pos.y);
+    const dr = m ? 1 + .02 * eIO(prog(t, T1, tC)) : 1;   // a long hold is never frozen: the plate swells by 2 % while it waits
+    g.save(); g.globalAlpha *= fadeA; g.translate(pos.x, pos.y); g.scale(dr, dr);
     if (depth > .3) {
       g.save(); g.translate(depth * 1.5, depth * 2.3); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(P); g.restore();
       const n = Math.ceil(depth); for (let j = n; j >= 1; j--) { g.save(); g.translate(.58 * depth * j / n, .82 * depth * j / n); g.fillStyle = darker(face, .5); g.fill(P); g.restore(); }

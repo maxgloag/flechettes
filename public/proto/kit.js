@@ -1,17 +1,18 @@
 // Throwaway kit for the prototype scenes (public/proto only). Packs live in scenes-*.js:
-//   PACKS.a = {name, s180, tense, win, lead, double, triple, expr}; each scene is (cx) => void, and cx.stop() cancels everything it made.
+//   PACKS.a / PACKS.c = {name, s180, tense, win, lead, double, triple, expr}; each scene is (cx) => void, and cx.stop() cancels everything it made. PACKS.m (Mélange) only has the fused win; the page picks A or C for the rest.
 // All times are in ms. Scene time 0 = the moment the dart lands. Nothing here touches the game state.
 //
 // SCENE CONTRACT. Every scene gets the common cx below; the extra fields depend on the scene.
-//   key, pack         scene key ('s180'...), letter of the pack that plays it ('a' | 'b' | 'c' | 'stub')
+//   key, pack         scene key ('s180'...), letter of the pack that plays it ('a' | 'c' | 'm' (the fused win) | 'stub')
 //   names, who, pal(i) player names, index of the player concerned, pal(i) = {c solid, i ink on it, t tint}
 //   toScreen(x, y)    board units (1 = 1 mm, centre 0,0, y down) to screen px;   unit = px per board unit;   svg, hits, rows, darts, scores, sum, rm (reduced motion)
 //   W, H, layer, summit, canvas, anim, at, wait, style, cls, add, svgEl, text, on, done, stop, snd, vibrate: see below
 //   strike(times, level, {at, gap})   (not `hits`: cx.hits is the board's group of darts) the shared sound + vibration of a double (2) or triple (3): `times` short rising notes, one per strike, louder and longer with
 //                     level 1..4; never longer than 400 ms a note. `at` = scene time of the first strike, `gap` = ms between strikes (default Kit.GAP[level]).
 //                     Returns the strike times [at, at + gap, ...]: draw the strikes on that clock so all directions sound the same.
-//   Kit.DUR           scene lengths: {1: 650, 2: 950, 3: 1400, 4: 1900, expr: 1600}. An expression is complete at 600 ms at the latest and held for 750 ms at least. A double/triple/expr scene calls cx.done(Kit.DUR[...]); the page schedules
-//                     "À Léa" and the match-point scene after that length.
+//   len               (double, triple, expr) the length of the scene in ms, from Kit.len(key, level, hasLine): without a line 900, 1300, 2000, 2800 by force; with a line 2000, 2300, 2800, 3400; an expression 3000.
+//                     The strikes keep their clock, only the hold grows: a text complete stays readable 1.5 s at least. The scene calls cx.done(cx.len); the page schedules "À Léa" and the match-point scene after the same length.
+//   child(fn, over, onDone)   runs a scene inside this one with the same init (over = fields to change), stopped with its parent; onDone runs when the child ends by itself (see PACKS.m.win in scenes-m.js)
 // 'double' and 'triple' (the bull plays 'double'), 'expr', all short, never blocking (pointer-events:none, the next dart stops them):
 //   m, n              segment touched (m 1 single, 2 double, 3 triple; n 1..20 or 25; the bull is m 2, n 25)
 //   x, y              board units: where the dart landed, or the centre of the segment when the dart was noted on the pad
@@ -35,7 +36,8 @@ const Kit = window.Kit = {
   ac() { try { return AC ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
 };
 let AC = null, WHITE = null, IR = null;
-Kit.DUR = {1:650, 2:950, 3:1400, 4:1900, expr:1600};
+// Length of a double, triple or expr scene (the one source: the scenes and the page read it): owner's choice 2026-12-26, texts must be readable
+Kit.len = (key, level, hasLine) => key === 'expr' ? 3000 : (hasLine ? [2000, 2300, 2800, 3400] : [900, 1300, 2000, 2800])[Math.min(4, Math.max(1, Math.round(level) || 1)) - 1];
 Kit.GAP = {1:110, 2:150, 3:210, 4:280};   // ms between two strikes of a double or triple, by level
 const MAX = 400;   // owner's rule: sounds are short (impact, click, whoosh): tone and noise never last more than 400 ms, no beds, no crowd, no heartbeat
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -129,7 +131,7 @@ function makeSnd(cx) {
 }
 
 // Runs one scene. init comes from the page (see sceneInit); onDone runs after cx.done(ms) has cleaned up, never after stop().
-Kit.run = (fn, init, onDone) => {
+const run = Kit.run = (fn, init, onDone) => {
   const undo = [], timers = new Set(), t0 = performance.now(), saved = new Map(), texts = new Map();
   let live = true, doneId = 0, buzz = false;
   const cx = {
@@ -195,6 +197,11 @@ Kit.run = (fn, init, onDone) => {
       const v = [14, 18, 24, 32][L - 1], pattern = ts.flatMap((_, k) => k ? [gap - v, v] : [v]);
       at > 0 ? cx.at(at, () => cx.vibrate(pattern)) : cx.vibrate(pattern);
       return ts;
+    },
+    // A scene inside this one (same init, `over` changes fields). Stopped with its parent; bypasses Kit.run, so only the parent counts as a scene for the page and the recorder.
+    child(fn, over, onDone) {
+      if (!live) return null;
+      const h = run(fn, {...init, ...over}, onDone); undo.push(h.stop); return h;
     },
     anim(el, kf, o) { if (!live || !el) return null; const a = el.animate(kf, o); undo.push(() => a.cancel()); return a; },
     // Event listener removed with the scene (a resting canvas listens to scroll / resize to redraw once)
