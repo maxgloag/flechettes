@@ -723,5 +723,183 @@ function lead(cx) {
   cx.done(m ? END : 2300);
 }
 
-PACKS.c = {name: 'Régie', s180, tense, win, lead};
+// ---------- double and triple: the replay window and the total on split-flaps ----------
+// One strike = one note = one turn of the flaps: 2 strikes for a double, 3 for a triple, on the clock of cx.strike. Every strike the whole cartouche takes the blow (dry squash, then back).
+// Level 1: a plate hooked next to the segment. 2: bigger plate, a small replay if it stays readable. 3: replay window opposite the segment and a big plate. 4: wide window, the camera turns around
+// THE dart planted in THE segment, then the total fills the frame, then the line.
+const HL = {
+  1: {share: .30, f0: 1,   at: 0,   out: 70,  step: 30, amp: .10, hcap: .12},
+  2: {share: .34, f0: .86, at: 0,   out: 140, step: 34, amp: .11, hcap: .36},
+  3: {share: .66, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .54},
+  4: {share: .90, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .62}
+};
+const BEZ = '#0b0f15', DG = '0123456789';
+const litOf = (m, n) => n === 25 ? {hub: m === 2 ? 2 : 1} : {i: Math.max(0, ORDER.indexOf(n)), k: m === 3 ? 1 : 3};
+// One text on plates, as big as the width and the height allow; two lines only when that makes it clearly bigger. Cells are placed later (centre + top).
+function linePlate(str, wMax, capH) {
+  const up = str.toUpperCase(), one = plateText([up], {x: 0, y: 0, w: wMax, h: capH});
+  const sp = splitLines(up, 2);
+  if (sp.length > 1) {
+    const two = plateText(sp, {x: 0, y: 0, w: wMax, h: capH * 1.75});
+    if (two.fs > one.fs * 1.3) return two;
+  }
+  return one;
+}
+const stackCells = (pl, cxm, top) => { const gp = pl.fs * .1; pl.cells.forEach(c => { c.x = cxm - c.w / 2; c.y = top + c.row * (c.h + gp); }); return pl; };
+
+function hitScene(cx) {
+  const L = cx.force.level, K = HL[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, nd = String(tot[n - 1]).length;
+  const ts = cx.strike(n, L, {at: K.at}), tEnd = len - K.out, vr = cx.variant ?? 0;
+  const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10;
+  const P = cx.toScreen(cx.x, cx.y), Cb = cx.toScreen(0, 0), Eb = cx.toScreen(R.rim, 0), ru = Math.hypot(Eb.x - Cb.x, Eb.y - Cb.y);
+  // the zone opposite the segment: the other half of the screen (portrait), or the part right of the board (landscape)
+  let zone;
+  if (land) { const bx = Cb.x + ru + 14; zone = Cb.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: Hh - 2 * M} : {x: M, y: M, w: Cb.x - ru - 14 - M, h: Hh - 2 * M}; }
+  else { const up = P.y - 36 - M, down = Hh - M - (P.y + 36), low = P.y <= Cb.y + 8;   // opposite half of the board, unless it is much tighter
+    zone = (low ? up > down * 1.6 : up * 1.6 >= down) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down}; }
+  const Wref = land ? zone.w : W;
+  // ----- the number plate
+  const pw = Math.min(K.share * Wref, L === 1 ? Math.max(80, ru * .6) : 1e9), pad = clamp(pw * .045, 4, 12);
+  const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: (L === 1 ? Hh * K.hcap : zone.h * K.hcap) - 2 * pad}, {asp: L === 3 ? 1.28 : ASP});
+  const cw = sz.w, ch = sz.h, gp = cw * GAPK, tw = nd * cw + (nd - 1) * gp;
+  const pl = {w: tw + 2 * pad, h: ch + 2 * pad, pad, cw, ch, gp};
+  // ----- the line and its gloss
+  const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
+  const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3)) : null;
+  let sb = null;
+  if (cx.sub && L >= 3) { sb = linePlate(cx.sub, Math.max(ln?.tw ?? pl.w, pl.w), (ln?.h ?? pl.h * .3) * .6); if (sb.fs < 22) sb = null; }
+  const stH = pl.h + (ln ? gap + ln.th : 0) + (sb ? gap + sb.th : 0), stW = Math.max(pl.w, ln?.tw ?? 0, sb?.tw ?? 0);
+  // ----- where it all goes
+  let st, win = null, subj = null, vig = false;   // st: the stack of plates {x, y}; win: replay window {x, y, w, h}; subj: where the dart and the segment must stay (window coordinates)
+  if (L === 1) {
+    // next to the segment, never over the dart the page draws there (up and to the right of the tip): the first free spot among four directions
+    let vx = Cb.x - P.x, vy = Cb.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 6) { vx = 0; vy = 1; } else { vx /= vl; vy /= vl; }
+    const u = cx.unit, dart = {x0: P.x - 6, x1: P.x + 52 * u, y0: P.y - 64 * u, y1: P.y + 6};
+    const dirs = vr ? [[-vy, vx], [vy, -vx], [vx, vy], [-vx, -vy]] : [[vx, vy], [-vy, vx], [vy, -vx], [-vx, -vy]];
+    let best = null;
+    dirs.forEach(([dx, dy]) => {
+      const off = Math.hypot(dx * stW / 2, dy * stH / 2) + 16 * u + 6, x = clamp(P.x + dx * off - stW / 2, M, W - M - stW), y = clamp(P.y + dy * off - stH / 2, M, Hh - M - stH);
+      const ov = Math.max(0, Math.min(x + stW, dart.x1) - Math.max(x, dart.x0)) * Math.max(0, Math.min(y + stH, dart.y1) - Math.max(y, dart.y0));
+      if (!best || ov < best.ov - 1) best = {x, y, ov, v: [dx, dy]};
+    });
+    st = best;
+  } else if (L === 2) {
+    const vh = pl.w * .8; vig = pl.w >= 118 && stH + vh + gap <= zone.h;
+    const tH = stH + (vig ? vh + gap : 0), x = land ? zone.x + (zone.w - stW) / 2 : clamp(P.x - stW / 2, zone.x, zone.x + zone.w - stW);
+    const y0 = zone.y + (zone.h - tH) / 2;
+    st = {x, y: y0 + (vig ? vh + gap : 0)};
+    if (vig) win = {x: x + (stW - pl.w) / 2, y: y0, w: pl.w, h: vh};
+  } else if (L === 4) {
+    // wide window; the plate starts small in its bottom-left corner, the last strike makes it fill the frame
+    win = land ? {x: zone.x - 8, y: 0, w: W - zone.x + 8, h: Hh} : {x: 0, y: zone.y - 4, w: W, h: zone.h + 8 + M};
+    st = {x: win.x + (win.w - stW) / 2, y: win.y + win.h - stH - M};
+    const small = pl.w * .56 + 22; subj = {x: small, y: 14, w: win.w - small - 16, h: win.h - 28};
+  } else if (land) {
+    st = {x: zone.x + zone.w - stW - 4, y: zone.y + (zone.h - stH) / 2}; win = {x: zone.x, y: zone.y, w: zone.w, h: zone.h};
+    subj = {x: 6, y: 6, w: Math.max(80, st.x - win.x - 14), h: win.h - 12};
+  } else {
+    st = {x: (W - stW) / 2, y: zone.y + zone.h - stH - 4}; win = {x: zone.x + W * .03, y: zone.y, w: zone.w - W * .06, h: zone.h};
+    subj = {x: 6, y: 6, w: win.w - 12, h: Math.max(90, st.y - win.y - 14)};
+  }
+  if (L === 2 && win) subj = {x: 4, y: 4, w: win.w - 8, h: win.h - 8};
+  const pcx = st.x + stW / 2, pby = st.y + stH;   // plate: centre x, and the bottom of the stack (the plate grows from there)
+  const plx = pcx - pl.w / 2;
+  // text plates
+  if (ln) stackCells(ln, pcx, st.y + pl.h + gap);
+  if (sb) stackCells(sb, pcx, st.y + pl.h + gap + ln.th + gap);
+  // ----- faces of the number cells
+  const stage = tot.map(v => String(v).padStart(nd, ' ')), STEP = K.step, LEAD = 8;
+  const t0j = (k, j) => ts[k] - LEAD + j * 14;
+  const faceAt = (j, t) => {
+    let k = -1; for (let i = 0; i < n; i++) if (t >= t0j(i, j)) k = i;
+    if (k < 0) return null;
+    const from = k ? stage[k - 1][j] : ' ', to = stage[k][j];
+    if (!m) return {from: to, to, q: 0};
+    let mid = DG[hash(j * 31 + k * 7 + 3) % 10]; if (mid === from || mid === to) mid = DG[(DG.indexOf(mid) + 3) % 10];
+    const seq = [from, mid, to], u = (t - t0j(k, j)) / STEP;
+    if (u >= 2) return {from: to, to, q: 0};
+    const i = Math.floor(u); return {from: seq[i], to: seq[i + 1], q: (u - i) ** 1.4};
+  };
+  const solid = L >= 3, cellCol = solid ? {top: pal.c, bot: darker(pal.c, .2), ink: pal.i} : {top: '#1b2330', bot: '#131a23', ink: PAPER};
+  // line and gloss turn on one flip each: L1-2 as the first strike lands, L3 just before the last, L4 right after it
+  const lnAt = L <= 2 ? ts[0] + 30 : L === 3 ? ts[n - 1] - 50 : ts[n - 1] + 30;
+  if (ln) spinPlates(ln.cells, lnAt, {step: 40, gap: 0, seed: 2});
+  if (sb) spinPlates(sb.cells, lnAt + 90, {step: 40, gap: 0, seed: 7});
+  // ----- the replay
+  const T3 = [cx.x, -cx.y, 0], lit = litOf(cx.m, cx.n), B = geo(), Tc = add(T3, [0, 0, 16]);
+  const lp = lit.hub ? (lit.hub === 1 ? B.obull : B.bull).poly : B.q[lit.i].pieces[lit.k].poly, ql = lit.hub ? [] : [B.q[lit.i].lab];
+  const tilt = vr ? [-.12, .2] : [.05, .25], a = nrm([tilt[0], tilt[1], 1]), r3 = Math.hypot(T3[0], T3[1]), side = vr ? -1 : 1;
+  const ph0 = (r3 > 10 ? Math.atan2(T3[1], T3[0]) + Math.PI : 255 * RAD) + side * 16 * RAD;
+  const ORB = [0, 14, 40, 150][L - 1] * RAD, L0 = 100, REM0 = L >= 3 && K.at ? 60 : 0;
+  const ctx = lit.hub ? lp : [...B.q[lit.i].pieces.slice(1).flatMap(pc => pc.poly), ...ql], planted = [T3, dartAt({tip: T3, a}, frameOf(a), 70, 0, 0)], keys = REM0 ? [[0, REM0], [K.at, 0, p => p ** 1.7]] : [[0, 0]];
+  const DD = {tip: T3, a, roll0: .5, L0, keys, hit: ts[0]};
+  const lastHit = t => { let h = ts[0]; ts.forEach(x => { if (t >= x) h = x; }); return h; };
+  const paintWin = (g, r, t) => {
+    const tt = m ? t : 1e5, ds = dartState({...DD, hit: lastHit(tt)}, tt, m);
+    g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.translate(r.x, r.y);
+    g.fillStyle = STAGE; g.fillRect(0, 0, r.w, r.h);
+    const e = m ? eIO(prog(tt, 0, tEnd)) : 1, th = (L === 4 ? lerp(66, 54, e) : L === 3 ? 62 : 60) * RAD, ph = ph0 + side * ORB * (m ? e : 0);
+    const base = camFromPos(add(Tc, mul(dirOf(th, ph), 175)), Tc, {});
+    const pts = [...planted, ...ctx, ds.tip, dartAt(ds, frameOf(ds.a), 70, 0, 0)];
+    const sp = fitCam(base, pts, subj, r.w, r.h, L === 2 ? 3 : 3.4);
+    let punch = 0; if (m) ts.forEach(x => { const age = tt - x; if (age >= 0 && age < 320) punch += .05 * Math.exp(-age / 90); });
+    const V = makeView({...sp, zoom: sp.zoom * (1 + punch)}, r.w, r.h);
+    const fade = m ? .55 * eOut(prog(tt, ts[0], ts[0] + 160)) : .55, landed = tt >= ts[0];
+    const vib = m ? ts.flatMap((x, k) => { const age = tt - x; return age >= 0 && age < 420 ? [{x: T3[0], y: T3[1], amp: (1.5 + .3 * k) * Math.exp(-age / 120) * Math.sin(age * .11)}] : []; }) : [];
+    drawTarget(g, V, {rimCol: pal.t, fade, lit: landed ? lit : null, litCol: pal.c, litEdge: landed ? '#ffffff' : null, vib});
+    paintDarts(g, V, [ds], pal);
+    g.fillStyle = pal.c; g.fillRect(0, 0, 7, r.h);
+    g.restore();
+    g.strokeStyle = PAPER; g.lineWidth = 2.5; g.strokeRect(r.x, r.y, r.w, r.h);
+  };
+  // ----- drawing
+  const bbox = (() => {
+    const x0 = Math.min(win ? win.x : 1e9, st.x), y0 = Math.min(win ? win.y : 1e9, st.y), x1 = Math.max(win ? win.x + win.w : -1e9, st.x + stW), y1 = Math.max(win ? win.y + win.h : -1e9, st.y + stH);
+    return {x: x0 - 6, y: y0 - 6, w: x1 - x0 + 12, h: y1 - y0 + 12};
+  })();
+  // the plate grows with the strikes; level 4 keeps it small until the last one, which fills the frame
+  const growth = t => { let k = -1; ts.forEach((x, i) => { if (t >= x) k = i; }); if (k < 0) k = 0; return L === 4 ? (k === n - 1 ? 1 : lerp(.42, .56, n > 2 ? k / (n - 2) : 0)) : lerp(K.f0, 1, n > 1 ? k / (n - 1) : 1); };
+  const cv = cx.canvas((g, t) => {
+    const tt = m ? t : 1e5;
+    g.save();
+    // arrival (level 1: slides in from the segment) and the blow of each strike
+    let sx = 1, sy = 1, tx = 0, ty = 0, ex = 1;
+    if (m) {
+      ts.forEach(x => { const age = t - x; if (age >= 0 && age < 160) { const k = 1 - eOut(age / 160); sy -= K.amp * k; sx += K.amp * .45 * k; } });
+      if (L === 1) { const e = eOut(prog(t, 0, 90)); tx = st.v[0] * -12 * (1 - e); ty = st.v[1] * -12 * (1 - e); }
+      if (L >= 3 && t < 100) { const e = eOut5(prog(t, 0, 100)); sx *= lerp(.93, 1, e); sy *= lerp(.93, 1, e); }
+      if (L === 1 && t > tEnd) { const p = eIn2(prog(t, tEnd, len)); if (vr) sx *= 1 - p; else sy *= 1 - p; }
+    }
+    const gx = bbox.x + bbox.w / 2, gy = L === 1 ? st.y + stH / 2 : bbox.y + bbox.h / 2;
+    g.translate(gx + tx, gy + ty); g.scale(sx, sy); g.translate(-gx, -gy);
+    if (m && L >= 2 && t > tEnd) { const p = eIO(prog(t, tEnd, len)); g.beginPath(); g.rect(bbox.x - 2, bbox.y - 2, bbox.w + 4, bbox.h + 4); g.clip(); g.translate(bbox.x, bbox.y); wipeClip(g, bbox.w, bbox.h, 1 - p); g.translate(-bbox.x, -bbox.y); }
+    if (win) paintWin(g, win, t);
+    // the plate
+    if (t >= t0j(0, 0)) {
+      const f = m ? growth(t) : 1;
+      g.save();
+      if (L === 4 && f < 1) { g.translate(win.x + 12, win.y + win.h - 12); g.scale(f, f); g.translate(-plx, -(st.y + pl.h)); }
+      else { g.translate(pcx, pby); g.scale(f, f); g.translate(-pcx, -pby); }
+      g.beginPath(); rr(g, plx, st.y, pl.w, pl.h, 6); g.fillStyle = solid ? BEZ : pal.c; g.fill(); g.strokeStyle = PAPER; g.lineWidth = 2; g.stroke();
+      for (let j = 0; j < nd; j++) {
+        const c = {x: plx + pad + j * (cw + gp), y: st.y + pad, w: cw, h: ch}, fc = faceAt(j, t);
+        if (fc) drawFlap(g, c, fc, cellCol);
+      }
+      g.restore();
+      if (L === 1) {   // the hook: a thin line from the plate toward the segment, stopping short of it
+        const hx = P.x - st.v[0] * 14 * cx.unit, hy = P.y - st.v[1] * 14 * cx.unit, cxm = st.x + stW / 2, cym = st.y + stH / 2, hw = stW / 2, hh = stH / 2;
+        const dx = hx - cxm, dy = hy - cym, k = Math.min(hw / Math.max(Math.abs(dx), 1e-3), hh / Math.max(Math.abs(dy), 1e-3));
+        if (k < 1) { g.strokeStyle = PAPER; g.lineWidth = 2; g.beginPath(); g.moveTo(cxm + dx * k, cym + dy * k); g.lineTo(hx, hy); g.stroke(); g.fillStyle = pal.c; g.beginPath(); g.arc(hx, hy, 3.4, 0, TAU); g.fill(); g.stroke(); }
+      }
+    }
+    if (ln && t >= lnAt) drawCells(g, ln.cells, tt, {top: '#10151d', bot: BEZ});
+    if (sb && t >= lnAt + 90) drawCells(g, sb.cells, tt, {top: '#10151d', bot: BEZ});
+    g.restore();
+    if (m && L >= 2 && t > tEnd) { g.save(); g.beginPath(); g.rect(bbox.x - 2, bbox.y - 2, bbox.w + 4, bbox.h + 4); g.clip(); g.translate(bbox.x, bbox.y); wipeBand(g, bbox.w, bbox.h, 1 - eIO(prog(t, tEnd, len)), pal.c); g.restore(); }
+  });
+  if (!m) cx.anim(cv.el, [{opacity: 0}, {opacity: 1, offset: .12}, {opacity: 1, offset: .86}, {opacity: 0}], {duration: len, fill: 'both'});
+  cx.done(len);
+}
+
+PACKS.c = {name: 'Régie', s180, tense, win, lead, double: hitScene, triple: hitScene};
 })();
