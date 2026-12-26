@@ -669,7 +669,7 @@ function hit(cx) {
   const Wp4 = Wref * .96; let top4 = !room(F4, Wp4, 4);
   if (top4) F4 = Math.min(F4, (zone.h - M - sp(4) - lineH(4) - (line ? 10 : 0) - rise(4)) / HK);
   let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr));
-  let Wp = L === 4 ? Wp4 : L === 3 ? Math.min(Wref * .96, Math.max(Wref * .8, F * r2 / .72)) : F * r2 / (L === 2 ? .72 : .7), Hp = HK * F;
+  let Wp = L === 4 ? Wp4 : L === 3 ? Math.min(Wref * .96, Math.max(Wref * .74, F * r2 / .72)) : F * r2 / (L === 2 ? .72 : .7), Hp = HK * F;
   if (G.disc) { const D = Math.min(Hp, Wp); Wp = Hp = D; F = D * .66 / r2; }
   const topMode = L >= 3 && (L === 4 ? top4 : !room(F, Wp, 3));
   if (window.__dbg) console.error('DBG', JSON.stringify({L, F, F4, Wp, Hp, zone, topMode, Wref, bot, r2, u, P}));
