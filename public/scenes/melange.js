@@ -1,7 +1,7 @@
 // Style "Mélange": A (Cible) and C (Régie), one scene per moment. Which pack plays a scene is decided by mixPack() in index.html (pure, tested);
 // this file only holds what neither pack has: the fused huge win. No scene code is copied: it runs C and A as they are.
 (() => {
-const CUT = 2560 - 8;   // C's impact is at 2560 ms (scenes-c.js, win); C stops a few ms before it, A's explosion takes over at its own time 0
+const CUT = 2560 - 8;   // C's impact is at 2560 ms (regie.js, win); C stops a few ms before it, A's explosion takes over at its own time 0
 const FLASH = 170;
 
 // Huge win: C's slow flight until the impact, then A's explosion at force 3. One flash of the player's colour, full on the frame of the cut, hides the change of framing.

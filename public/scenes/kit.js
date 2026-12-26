@@ -1,5 +1,6 @@
-// Throwaway kit for the prototype scenes (public/proto only). Packs live in scenes-*.js:
-//   PACKS.a / PACKS.c = {name, s180, tense, win, lead, double, triple, expr}; each scene is (cx) => void, and cx.stop() cancels everything it made. PACKS.m (Mélange) only has the fused win; the page picks A or C for the rest.
+// Kit of the animated scenes of the app (the style "Mélange"). Packs: cible.js (PACKS.a), regie.js (PACKS.c), melange.js (PACKS.m):
+//   PACKS.a / PACKS.c = {name, ...scenes}; each scene is (cx) => void, and cx.stop() cancels everything it made. PACKS.m only has the fused win; the page picks A or C for the rest (mixPack in index.html).
+// The page loads these files with `defer` and reads window.Kit / window.PACKS when it plays a scene, never at load: if they are missing, the page plays its plain bands.
 // All times are in ms. Scene time 0 = the moment the dart lands. Nothing here touches the game state.
 //
 // SCENE CONTRACT. Every scene gets the common cx below; the extra fields depend on the scene.
@@ -12,7 +13,7 @@
 //                     Returns the strike times [at, at + gap, ...]: draw the strikes on that clock so all directions sound the same.
 //   len               (double, triple, expr) the length of the scene in ms, from Kit.len(key, level, hasLine): without a line 900, 1300, 2000, 2800 by force; with a line 2000, 2300, 2800, 3400; an expression 3000.
 //                     The strikes keep their clock, only the hold grows: a text complete stays readable 1.5 s at least. The scene calls cx.done(cx.len); the page schedules "À Léa" and the match-point scene after the same length.
-//   child(fn, over, onDone)   runs a scene inside this one with the same init (over = fields to change), stopped with its parent; onDone runs when the child ends by itself (see PACKS.m.win in scenes-m.js)
+//   child(fn, over, onDone)   runs a scene inside this one with the same init (over = fields to change), stopped with its parent; onDone runs when the child ends by itself (see PACKS.m.win in melange.js)
 // 'double' and 'triple' (the bull plays 'double'), 'expr', all short, never blocking (pointer-events:none, the next dart stops them):
 //   m, n              segment touched (m 1 single, 2 double, 3 triple; n 1..20 or 25; the bull is m 2, n 25)
 //   x, y              board units: where the dart landed, or the centre of the segment when the dart was noted on the pad
@@ -27,7 +28,7 @@
 // 's180': sub = 'Maximum' (write it under the number).
 // 'win': force {level 1..3, line}, level 1 simple, 2 fine (finish of 60+, or an opponent was one dart from the finish), 3 huge (finish of 100+, or 150 points down at some point);
 //        line = a true line under "gagne la manche" ("finition de 84", "il restait 12 à Léa"); call = 'Game shot' | 'Big fish' (a 170 finish), above "gagne la manche".
-// The scene only draws: the page announces (aria-live), shows the reason in the bar, and replaces the old bands.
+// The scene only draws: the page announces (aria-live) and replaces the plain bands.
 (() => {
 const NS = 'http://www.w3.org/2000/svg';
 const PACKS = window.PACKS = {};
