@@ -400,13 +400,16 @@ function s180(cx) {
   let shown = null; const setRem = v => { if (v !== shown && rem) { shown = v; cx.text(rem, String(v)); } };
   setRem(before);
 
-  let L = null, digits = null, nameT = null, bandP = 0;
+  let L = null, digits = null, nameT = null, maxT = null, bandP = 0;
   const layout = (W, H) => {
     const land = W > H * 1.15, Hh = H - barH(), inner = land ? {x: W * .58 + 14, y: 14, w: W * .42 - 28, h: Hh - 28} : {x: 14, y: Hh * .575 + 14, w: W - 28, h: Hh * .425 - 28};
-    const dBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h * .6}, nBox = {x: inner.x, y: inner.y + inner.h * .66, w: inner.w, h: inner.h * .34};
+    const dBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h * (cx.sub ? .52 : .6)}, nBox = {x: inner.x, y: inner.y + inner.h * (cx.sub ? .69 : .66), w: inner.w, h: inner.h * (cx.sub ? .31 : .34)};
     const dg = flapText('180', dBox, {asp: 1.3}), nm = nameFlaps(name, nBox, {maxLines: 2, wcap: dg.w * .8});
     const dEnd = spin(dg.cells, T.dig, {step: 55, flips: k => 6 + 2 * k, seed: 3});
     const nEnd = armName(nm, T.nm, {seed: 9});
+    // "Maximum" on one plate under the number, as wide as the number
+    maxT = cx.sub ? plateText([String(cx.sub).toUpperCase()], {x: dg.x, y: dBox.y + dBox.h + inner.h * .015, w: dg.tw, h: inner.h * .13}, {cap: inner.h * .12}) : null;
+    if (maxT) spinPlates(maxT.cells, dEnd - 120, {seed: 4});
     digits = dg; nameT = nm;
     const band = land ? {x: W * .58, y: 0, w: W * .42, h: Hh, land} : {x: 0, y: Hh * .575, w: W, h: Hh * .425 + 400, land};
     return {land, Hh, band, dEnd, nEnd};
@@ -420,7 +423,7 @@ function s180(cx) {
 
   const cv = cx.canvas((g, t) => {
     const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
-    if (!L) { L = layout(W, H); if (m) clacks(sd, [...landings(digits.cells), ...landings(nameT.cells)].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] >= 40), .07); }
+    if (!L) { L = layout(W, H); if (m) clacks(sd, [...landings(digits.cells), ...(maxT ? landings(maxT.cells) : []), ...landings(nameT.cells)].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] >= 40), .07); }
     const Hh = L.Hh, lz = L.land ? .8 : 1;
     if (t >= T.out + 120) setRem(Math.round(lerp(before, after, eOut(prog(t, T.out + 120, T.x1 + 200)))));
     // camera: the last view is fitted above the display, the three darts together
@@ -455,7 +458,7 @@ function s180(cx) {
         g.translate(ox, oy);
         g.beginPath(); if (L.land) { g.moveTo(b.x + 26, 0); g.lineTo(W + 30, 0); g.lineTo(W + 30, H); g.lineTo(b.x, H); } else { g.moveTo(-10, b.y + 26); g.lineTo(W + 10, b.y); g.lineTo(W + 10, H + 40); g.lineTo(-10, H + 40); }
         g.closePath(); g.fillStyle = pal.c; g.fill();
-        const tt = m ? t : 1e5; drawCells(g, digits.cells, tt); drawCells(g, nameT.cells, tt);
+        const tt = m ? t : 1e5; drawCells(g, digits.cells, tt); if (maxT) drawCells(g, maxT.cells, tt, {top: '#10151d', bot: '#0b0f15'}); drawCells(g, nameT.cells, tt);
         g.restore();
       }
     }
@@ -468,9 +471,12 @@ function s180(cx) {
 }
 
 // ---------- win: one flight, one shot, no cut. Only the winning dart is in the picture ----------
+// Three forces (cx.force.level): 1 calm (colour only on the band and the lit piece), 2 the rim and a firmer hit, 3 violent (kick, one flash, the whole background takes the colour).
+// The board is behind the dart from the first image (a second camera, far behind it) and grows fast: it gives the speed. It blends into the real view before the hit.
 const dirOf = (th, ph) => [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
 function win(cx) {
   const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase();
+  const LV = clamp(Math.round(cx.force?.level) || 2, 1, 3), callTxt = String(cx.call ?? 'Game shot').toUpperCase(), lineTxt = String(cx.force?.line ?? '').toUpperCase();
   const fin = cx.finish ?? (cx.last ? {m: cx.last.m, n: cx.last.n} : {m: 2, n: 20});
   const last = cx.darts.length ? cx.darts[cx.darts.length - 1] : null;
   // where the winning dart lands, and the piece that lights up
@@ -486,43 +492,50 @@ function win(cx) {
   const HIT = 2560;
   const wd = {tip: T, a, roll0: .4, L0, keys, hit: HIT};
   const side = T[0] > 8 ? 1 : -1;   // the camera turns toward the board's middle, where there is room
-  const tm = {w0: 200, w1: 470, dive: 420, orb0: 1250, orb1: 2400, hit: HIT, band: 2800, nm: 2900, out: 5300, x1: 5570};
+  const tm = {w0: 200, w1: 470, dive: 420, orb0: 1250, orb1: 2400, hit: HIT, band: 2800, nm: 2900, out: 5200, x1: 5470};
   const rem = cx.rows[who]?.querySelector('.rem'), before = cx.scores.before[who], after = cx.scores.after[who];
   cx.summit();
   let shown = null; const setRem = v => { if (v !== shown && rem) { shown = v; cx.text(rem, String(v)); } };
   setRem(before);
-  const sd = cx.snd;
+  const sd = cx.snd, vol = [.3, .46, .62][LV - 1], BF = LV === 3 ? .38 : .46;   // BF: where the display starts, as a share of the height
   sd.noise({at: 205, dur: 160, f: 2400, to: 500, q: 1.1, vol: .09});
   sd.noise({at: 560, dur: 390, f: 2600, to: 280, q: 1.2, vol: .13});
-  sd.tone({at: HIT, f: 112, to: 44, dur: 300, vol: .46}); sd.noise({at: HIT, dur: 120, type: 'lowpass', f: 900, vol: .32}); sd.tone({at: HIT + 20, f: 1175, dur: 200, type: 'triangle', vol: .09}); sd.tone({at: HIT + 90, f: 1568, dur: 220, type: 'triangle', vol: .07});
-  cx.say(`${cx.names[who]} gagne la manche`); cx.vibrate([30, 40, 70]); cx.at(HIT, () => cx.vibrate([60]));
+  sd.tone({at: HIT, f: 112, to: 44, dur: 300, vol}); sd.noise({at: HIT, dur: 120, type: 'lowpass', f: 900, vol: vol * .7});
+  if (LV === 3) { sd.tone({at: HIT + 150, f: 84, to: 40, dur: 260, vol: vol * .8}); sd.noise({at: HIT, dur: 60, f: 3200, q: 1.4, vol: .22}); }
+  sd.tone({at: HIT + 20, f: 1175, dur: 200, type: 'triangle', vol: .09}); sd.tone({at: HIT + 90, f: 1568, dur: 220, type: 'triangle', vol: .07});
+  cx.say(`${cx.names[who]} gagne la manche`); cx.vibrate([30, 40, 70]); cx.at(HIT, () => cx.vibrate([[40], [60], [60, 40, 90]][LV - 1]));
 
-  let L = null, nameT = null, subT = null;
+  let L = null, nameT = null, subT = null, callT = null, lineT = null;
   const layout = (W, H) => {
-    const land = W > H * 1.15, Hh = H - barH(), bandTop = Hh * .46;
-    const inner = land ? {x: W * .58 + 18, y: 16, w: W * .42 - 36, h: Hh - 32} : {x: 14, y: bandTop + 22, w: W - 28, h: Hh - bandTop - 36};
-    // the sentence is one plate across the whole width; the first name takes the rest of the height
-    const sb = plateText(['GAGNE LA MANCHE'], {x: inner.x, y: inner.y, w: inner.w, h: inner.h}, {cap: inner.h * .3});
-    const gap = Math.max(10, inner.h * .05), nBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h - sb.h - gap};
+    const land = W > H * 1.15, Hh = H - barH(), bandTop = Hh * BF;
+    const inner = land ? {x: W * .58 + 18, y: 16, w: W * .42 - 36, h: Hh - 32} : {x: 14, y: bandTop + 18, w: W - 28, h: Hh - bandTop - 30};
+    // the sentence is one plate across the whole width, the call above it and the true line under it; the first name takes the rest of the height
+    const sb = plateText(['GAGNE LA MANCHE'], {x: inner.x, y: inner.y, w: inner.w, h: inner.h}, {cap: inner.h * .22});
+    const cl = plateText([callTxt], {x: inner.x, y: inner.y, w: inner.w * .62, h: inner.h}, {cap: inner.h * .11});
+    const ln = lineTxt ? plateText([lineTxt], {x: inner.x, y: inner.y, w: inner.w, h: inner.h}, {cap: inner.h * .1}) : null;
+    const g1 = Math.max(8, inner.h * .035), extra = cl.h + g1 + g1 * .6 + (ln ? g1 * .6 + ln.h : 0);
+    const nBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h - sb.h - g1 - extra};
     const nm = nameFlaps(name, nBox, {maxLines: 3, wcap: land ? 150 : 140});
-    const nh = nm.plates ? nm.th : nm.cells.length ? Math.max(...nm.cells.map(c => c.y + c.h)) - Math.min(...nm.cells.map(c => c.y)) : 0;
-    const top = inner.y + (inner.h - nh - gap - sb.h) / 2, dy = top - (nm.plates ? Math.min(...nm.cells.map(c => c.y)) : Math.min(...nm.cells.map(c => c.y)));
+    const ys = nm.cells.map(c => c.y), nh = nm.plates ? nm.th : Math.max(...nm.cells.map(c => c.y + c.h)) - Math.min(...ys);
+    const top = inner.y + (inner.h - nh - g1 - sb.h - extra) / 2, dy = top - Math.min(...ys);
     nm.cells.forEach(c => { c.y += dy; });
-    sb.cells[0].y = top + nh + gap;
-    const e1 = armName(nm, tm.nm, {seed: 5}), e2 = spinPlates(sb.cells, Math.max(tm.nm + 330, e1 - 80), {seed: 8});
-    nameT = nm; subT = sb;
-    return {land, Hh, band: land ? {x: W * .58, y: 0, w: W * .42, h: Hh} : {x: 0, y: bandTop, w: W, h: Hh - bandTop + 400, land}};
+    let y = top + nh + g1; cl.cells[0].y = y; y += cl.h + g1 * .6; sb.cells[0].y = y; y += sb.h; if (ln) { ln.cells[0].y = y + g1 * .6; }
+    const e1 = armName(nm, tm.nm, {seed: 5}), e2 = spinPlates(cl.cells, Math.max(tm.nm + 250, e1 - 120), {seed: 3}), e3 = spinPlates(sb.cells, e2 - 60, {seed: 8});
+    if (ln) spinPlates(ln.cells, e3 - 40, {seed: 12});
+    nameT = nm; subT = sb; callT = cl; lineT = ln;
+    return {land, Hh, band: land ? {x: W * .58, y: 0, w: W * .42, h: Hh} : {x: 0, y: bandTop, w: W, h: Hh - bandTop + 400, land}, bandTop};
   };
   const cv = cx.canvas((g, t) => {
     const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
-    if (!L) { L = layout(W, H); if (m) clacks(sd, [...landings(nameT.cells), ...landings(subT.cells)].sort((x, y) => x - y).filter((x, i, arr) => !i || x - arr[i - 1] >= 40), .07); }
+    if (!L) { L = layout(W, H); if (m) clacks(sd, [...landings(nameT.cells), ...landings(callT.cells), ...landings(subT.cells), ...(lineT ? landings(lineT.cells) : [])].sort((x, y) => x - y).filter((x, i, arr) => !i || x - arr[i - 1] >= 40), .07); }
     const Hh = L.Hh;
     if (t >= tm.out + 120) setRem(Math.round(lerp(before, after, eOut(prog(t, tm.out + 120, tm.x1 + 200)))));
     const ws = dartState(wd, m ? t : 1e5, m) ?? dartState(wd, tm.dive, m);
     // --- the camera. The dart is the subject: it is always fitted to a share of the screen, whatever the angle
     const lp = lit.hub ? (lit.hub === 1 ? geo().obull : geo().bull).poly : geo().q[lit.i].pieces[lit.k].poly, ql = lit.hub ? [] : [geo().q[lit.i].lab];
     const phE = (side > 0 ? 255 : -75) * RAD, Tc = add(T, [0, 0, 18]), finPos = add(Tc, mul(dirOf(58 * RAD, phE), 170));
-    const finArea = L.land ? {x: 10, y: 10, w: W * .58 - 20, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .46 - 46};
+    // the tip lands inside the screen with a margin: the final view is fitted on the piece, the dart and the labels, then kept off the borders
+    const finArea = L.land ? {x: 24, y: 24, w: W * .58 - 48, h: Hh - 48} : {x: 24, y: 24, w: W - 48, h: Hh * BF - 66};
     const fitS = L.fit ??= fitCam(camFromPos(finPos, Tc, {}), [...dartPts(T, a), ...lp, ...ql], finArea, W, Hh);
     let spec;
     if (!m) spec = fitS;
@@ -535,17 +548,30 @@ function win(cx) {
       const spH = fitCam(base, [...dp, T], {x: 10, y: 6, w: W - 20, h: Hh - 12}, W, Hh, 5);
       const sp = mixCam(spA, spH, eIO(prog(t, 1450, 1950)));
       spec = mixCam(sp, fitS, eIO(prog(t, HIT - 80, HIT + 760)));
+      // the hit kicks the camera: a punch of zoom, a second one on the huge win
+      const age = t - HIT; if (age > 0) spec = {...spec, zoom: spec.zoom * (1 + [.02, .045, .09][LV - 1] * Math.exp(-age / 90) + (LV === 3 ? .04 * Math.exp(-Math.abs(age - 150) / 60) : 0))};
     }
     const V = makeView(spec, W, Hh);
+    // the board's own camera: far behind the dart at first, anchored under the dart's tip, then blended into the real view
+    let Vb = V, shadows = true;
+    if (m && t < 1700) {
+      const eb = eIO(prog(t, 900, 1700)), th = 26 * RAD, sb0 = cam({c: T, d: 200 + ws.rem * 1.9, th, ph: phE, zoom: 1});
+      const V0 = makeView(sb0, W, Hh), tc = toCam(V, ws.tip), tp = scr(V, tc), pT = scr(V0, toCam(V0, T));
+      const anch = {...sb0, ax: .5 + (clamp(tp[0], W * .25, W * .75) - pT[0]) / W, ay: .5 + (tp[1] - pT[1]) / Hh};
+      Vb = makeView(mixCam(anch, spec, eb), W, Hh); shadows = eb > .98;
+    }
     g.save();
     if (m && t < tm.w1) wipeClip(g, W, H, eIO(prog(t, tm.w0, tm.w1)));
     else if (m && t > tm.out) wipeClip(g, W, H, 1 - eIO(prog(t, tm.out, tm.x1)));
     if (t >= tm.w0) {
-      g.fillStyle = STAGE; g.fillRect(0, 0, W, H);
-      const fade = m ? eOut(prog(t, HIT, HIT + 170)) : 1;
-      drawTarget(g, V, {rimCol: pal.t, fade, lit, litCol: pal.c, litEdge: fade > .02 ? '#ffffff' : null, vib: m ? vibOf([wd], t) : []});
-      paintDarts(g, V, [ws], pal);
-      // the display: the first name, then "gagne la manche" on one plate
+      const hitP = m ? prog(t, HIT, HIT + 250) : 1;
+      g.fillStyle = LV === 3 ? mix(STAGE, darker(pal.c, .5), .8 * eOut(hitP)) : STAGE; g.fillRect(0, 0, W, H);
+      const fade = m ? eOut(prog(t, HIT, HIT + 170)) : 1, vibs = m ? vibOf([wd], t).map(v => ({...v, amp: v.amp * [.7, 1, 1.8][LV - 1]})) : [];
+      drawTarget(g, Vb, {rimCol: LV > 1 ? pal.t : null, fade, lit, litCol: pal.c, litEdge: fade > .02 ? '#ffffff' : null, vib: vibs});
+      if (shadows) paintDarts(g, V, [ws], pal); else sortedDart(g, V, ws, pal);
+      // the one flash of the scene, on the huge win only: the player's colour, gone in 150 ms
+      if (m && LV === 3 && t >= HIT && t < HIT + 150) { g.globalAlpha = .85 * (1 - prog(t, HIT, HIT + 150)); g.fillStyle = pal.c; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+      // the display: the first name, the call, "gagne la manche" on one plate, the true line
       const rise = m ? eOut(prog(t, tm.band, tm.band + 280)) : 1, b = L.band;
       if (t >= tm.band - 10 || !m) {
         g.save();
@@ -553,7 +579,10 @@ function win(cx) {
         g.translate(L.land ? off : 0, L.land ? 0 : off);
         g.beginPath(); if (L.land) { g.moveTo(b.x + 26, 0); g.lineTo(W + 30, 0); g.lineTo(W + 30, H); g.lineTo(b.x, H); } else { g.moveTo(-10, b.y + 26); g.lineTo(W + 10, b.y); g.lineTo(W + 10, H + 40); g.lineTo(-10, H + 40); }
         g.closePath(); g.fillStyle = pal.c; g.fill();
-        const tt = m ? t : 1e5; drawCells(g, nameT.cells, tt); drawCells(g, subT.cells, tt, {top: '#10151d', bot: '#0b0f15'});
+        const tt = m ? t : 1e5; drawCells(g, nameT.cells, tt);
+        drawCells(g, callT.cells, tt, {top: '#10151d', bot: '#0b0f15', ink: pal.t ?? PAPER});
+        drawCells(g, subT.cells, tt, {top: '#10151d', bot: '#0b0f15'});
+        if (lineT) drawCells(g, lineT.cells, tt, {top: PAPER, bot: '#dfe2e7', ink: INK});
         g.restore();
       }
     }
@@ -564,6 +593,8 @@ function win(cx) {
   if (!m) cx.anim(cv.el, [{opacity: 0}, {opacity: 1, offset: .05}, {opacity: 1, offset: .93}, {opacity: 0}], {duration: 4600, fill: 'both'});
   cx.done(m ? tm.x1 + 30 : 4600);
 }
+// the dart without the shadows it throws on the board (they would not match the board's own camera)
+const sortedDart = (g, V, st, pal) => { if (st) drawDart(g, V, st, pal); };
 
 // ---------- tense: the focus pull (the board stays flat and touchable) ----------
 const svgOn = cx => cx.svg.getBoundingClientRect().width > 0;
@@ -658,17 +689,19 @@ function lead(cx) {
     // the gap on one plate across the width, then two rows sharing the rest of the height; the cells as big as the longer name allows
     const pl = plateText([gapTxt], {x: Z.x + ip, y: 0, w: Z.w - 2 * ip, h: availH * .26});
     const rowH = (availH - pl.h - 8) / 2, h0 = Math.min(rowH - 10, 100);
-    let cw = Math.min(h0 / ASP, availW / ((N + 1.2) * (1 + GAPK))), gp = cw * GAPK, h = cw * ASP;
+    // "En tête" gets its room first: big and in light ink, at the right of the leader's row
+    const tagFs0 = Math.min(h0 * .55, 46), tagW = (measure('EN TÊTE') + .34) * tagFs0 + 12;
+    let cw = Math.min(h0 / ASP, (availW - tagW) / ((N + 1.2) * (1 + GAPK))), gp = cw * GAPK, h = cw * ASP;
     // long names: one plate per name (the whole name turns as a block) instead of tiny cells
     const plateMode = cw * ASP * .96 < 40, em = Math.max(measure(nm(old)), measure(nm(now))) + .34, fs0 = h0 / 1.1, pxs = fs0 * 1.1 / ASP * 1.3;
-    const pfs = Math.min((availW - pxs) / em, fs0);
+    const pfs = Math.min((availW - pxs - tagW) / em, fs0);
     if (plateMode) { h = pfs * 1.1; cw = h / ASP; }
     const y0 = Z.y + ip + 2, x0 = Z.x + ip + 12, ry = r => y0 + r * rowH + (rowH - h) / 2;
     rows = [0, 1].map(r => ({rank: {ch: rank[r], x: x0, y: ry(r), w: cw, h}, cells: plateMode ? [{ch: nm(r === 0 ? old : now), fs: pfs, x: x0 + pxs, y: ry(r), w: em * pfs, h}] : pad(r === 0 ? nm(old) : nm(now)).map((c, i) => ({ch: c, x: x0 + (1.2 + i) * (cw + gp), y: ry(r), w: cw, h})), y: y0 + r * rowH, h: rowH - 4}));
     pl.cells[0].y = y0 + 2 * rowH + 6; line = pl.cells;
     // "En tête" on the leader's row, only if it fits to the right of the longest name at a readable size
-    const rowEnd = (plateMode ? x0 + pxs + em * pfs : x0 + (N + 1.2) * (cw + gp)) + 10, free = Z.x + Z.w - ip - rowEnd, fsT = Math.min(h * .45, free / (measure('EN TÊTE') + .34));
-    tags = fsT >= 15 ? plateText(['EN TÊTE'], {x: Z.x + Z.w - ip - free, y: ry(0), w: free, h}, {cap: fsT}).cells : null;
+    const rowEnd = (plateMode ? x0 + pxs + em * pfs : x0 + (N + 1.2) * (cw + gp)) + 10, free = Z.x + Z.w - ip - rowEnd, fsT = Math.min(h * .62, free / (measure('EN TÊTE') + .34));
+    tags = fsT >= 20 ? plateText(['EN TÊTE'], {x: Z.x + Z.w - ip - free, y: ry(0), w: free, h}, {cap: fsT}).cells : null;
     if (tags) tags[0].x = Z.x + Z.w - ip - tags[0].w;
     // timing: the old order is already in place (no turn); then every letter of both rows turns into the other name, left to right
     rows.forEach((r, ri) => {
@@ -716,7 +749,7 @@ function lead(cx) {
       });
     });
     drawCells(g, line, tt);
-    if (tags && (!m || t > rows[0].swapEnd)) drawCells(g, tags, tt, {top: cx.pal(now).c, bot: darker(cx.pal(now).c, .25), ink: INK});
+    if (tags && (!m || t > rows[0].swapEnd)) { const pc = cx.pal(now).c, v = hexv(pc), lum = (.299 * v[0] + .587 * v[1] + .114 * v[2]) / 255; drawCells(g, tags, tt, lum > .62 ? {top: pc, bot: darker(pc, .2), ink: INK} : {top: darker(pc, .1), bot: darker(pc, .3), ink: PAPER}); }
     g.restore();
   });
   if (!m) cx.anim(cv2.el, [{opacity: 0}, {opacity: 1, offset: .08}, {opacity: 1, offset: .9}, {opacity: 0}], {duration: 2300, fill: 'both'});
