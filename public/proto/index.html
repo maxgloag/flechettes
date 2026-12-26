@@ -451,7 +451,7 @@ function runFx() {
     }
   }
   const fall = at => { if (f.closed && !f.won && !RM) $('hits').querySelectorAll('.dart').forEach((el, i) => { const x = +el.dataset.x, y = +el.dataset.y; el.animate([{transform:`translate(${x}px,${y}px)`, opacity:1}, {transform:`translate(${x}px,${y + 45}px) rotate(12deg)`, opacity:0}], {duration:T.fall, delay:at + i * T.fallStep, fill:'forwards', easing:'ease-in'}); }); };
-  // Sounds are scheduled on the audio clock so the impact lands with the dart and each jingle with its band; a double, triple or expression scene brings its own (cx.hits)
+  // Sounds are scheduled on the audio clock so the impact lands with the dart and each jingle with its band; a double, triple or expression scene brings its own (cx.strike)
   if (!f.scene) play(f.ev?.id === 'bust' ? 'bust' : f.d.m ? 'hit' : 'miss', land / 1000);
   // After the moment: the next-player band, then the match-point scene (silent when the pack has none: no heartbeat in the prototype)
   const after = at => {
@@ -650,14 +650,15 @@ function force(s, d) {
   if (!why.length) why.push(`${pts} points`);
   return {level: tot >= 6 ? 4 : tot >= 4 ? 3 : tot >= 2 ? 2 : 1, why: why[0]};
 }
-// Strength of a win, 1 to 3, with a true line: 2 = finish of 60 or more, or an opponent could finish at his next visit; 3 = finish of 100 or more, or 100 points down at some point.
+// Strength of a win, 1 to 3, with a true line: 2 = finish of 60 or more, or an opponent was one dart from the finish; 3 = finish of 100 or more, or 150 points down at some point.
+// (An opponent merely within a visit of a finish is the norm in double-out: it made 71 % of the wins "fine" in sim.js.)
 // s: state with the winning dart in, g its replay.
 function winForce(s, g = replay(s)) {
   const w = g.winner, nm = s.cfg.names, F = g.st[w].visits.at(-1).sum, others = nm.map((_, i) => i).filter(i => i !== w);
-  const near = others.filter(i => checkout(g.rem[i], 3, s.cfg.dbl)).sort((x, y) => g.rem[x] - g.rem[y]);
+  const near = others.filter(i => checkout(g.rem[i], 1, s.cfg.dbl)).sort((x, y) => g.rem[x] - g.rem[y]);
   let down = 0;
   for (let k = 1, K = Math.min(...g.st.map(x => x.visits.length)); k <= K && others.length; k++) { const r = remAt(s, g, k); down = Math.max(down, r[w] - Math.min(...others.map(i => r[i]))); }
-  const level = F >= 100 || down >= 100 ? 3 : F >= 60 || near.length ? 2 : 1, fin = `finition de ${F}`;
+  const level = F >= 100 || down >= 150 ? 3 : F >= 60 || near.length ? 2 : 1, fin = `finition de ${F}`;
   const line = level === 3 && F < 100 ? `${down} points de retard rattrapés` : level === 2 && F < 60 ? `il restait ${g.rem[near[0]]} à ${nm[near[0]]}` : fin;
   return {level, line, call: F === 170 ? 'Big fish' : 'Game shot'};
 }

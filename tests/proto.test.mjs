@@ -77,7 +77,7 @@ test('force: rarity counts once: first triple or bull of the leg, or the best da
   assert.notEqual(api.force(five, D(12)).why, 'ta meilleure fléchette');
 });
 
-test('win strength: simple, fine (finish of 60+, or an opponent could finish), huge (100+, or 100 points down)', () => {
+test('win strength: simple, fine (finish of 60+, or an opponent one dart from the finish), huge (100+, or 150 points down)', () => {
   // Ann on `rem` after her past visits, Bob far away (3 each visit): the winning visit is pushed
   const win = (past, finish, bob = rep([S(1), S(1), S(1)], past.length)) => { const s = leg(past, bob); s.darts.push(...finish); return api.winForce(s); };
   const t180 = [T(20), T(20), T(20)];
@@ -88,7 +88,7 @@ test('win strength: simple, fine (finish of 60+, or an opponent could finish), h
   assert.equal(win(to84, [T(20), D(12)]).level, 2); assert.equal(win(to84, [T(20), D(12)]).line, 'finition de 84');
   assert.equal(win([t180, t180, [T(20), S(10), S(12)]], [S(19), D(20)]).level, 1);   // 59 left: under 60
 });
-test('win strength: an opponent on a finish makes it fine, 100 and more makes it huge, 170 is a big fish', () => {
+test('win strength: an opponent one dart from the finish makes it fine, 100 and more makes it huge, 170 is a big fish', () => {
   const t180 = [T(20), T(20), T(20)], base = (start, pastA, pastB, finish) => { const s = leg(pastA, pastB, {start}); s.darts.push(...finish); return api.winForce(s); };
   const near = base(40, [[M, M, M]], [[S(1), S(1), S(1)]], [D(20)]);   // Bob on 37... after one visit of 3: 37 is not a one-visit finish? 37 = S5 + D16: yes
   assert.equal(near.level, 2); assert.equal(near.line, 'il restait 37 à Bob');

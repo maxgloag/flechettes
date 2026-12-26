@@ -24,7 +24,7 @@
 //                     a Shanghai ending on a single plays 'expr' at level 4. In 'expr': name big, sub below, level = how much it deserves (1..4)
 //   variant           0 | 1, alternated per direction and scene (never twice in a row): sense of arrival, angle, exit gesture. Used at forces 1 and 2, always 0 above
 // 's180': sub = 'Maximum' (write it under the number).
-// 'win': force {level 1..3, line}, level 1 simple, 2 fine (finish of 60+, or an opponent could finish), 3 huge (finish of 100+, or 100 points down at some point);
+// 'win': force {level 1..3, line}, level 1 simple, 2 fine (finish of 60+, or an opponent was one dart from the finish), 3 huge (finish of 100+, or 150 points down at some point);
 //        line = a true line under "gagne la manche" ("finition de 84", "il restait 12 à Léa"); call = 'Game shot' | 'Big fish' (a 170 finish), above "gagne la manche".
 // The scene only draws: the page announces (aria-live), shows the reason in the bar, and replaces the old bands.
 (() => {
