@@ -645,7 +645,7 @@ function force(s, d) {
   // Tension: an opponent can finish at his next visit
   const q = names.findIndex((_, i) => i !== p && checkout(a.rem[i], 3, dbl));
   if (q >= 0) add(1, `${names[q]} peut finir`);
-  add(pts >= 51 ? 2 : pts >= 30 ? 1 : 0, `${pts} points`);
+  add(pts >= 51 ? 2 : pts >= 45 ? 1 : 0, `${pts} points`);
   if (kind !== 'double') tot += 1;   // difficulty: triple or bull
   if (!why.length) why.push(`${pts} points`);
   return {level: tot >= 6 ? 4 : tot >= 4 ? 3 : tot >= 2 ? 2 : 1, why: why[0]};
@@ -1058,8 +1058,8 @@ const NO3 = [[[1, 20], [2, 20], [2, 20]], [[1, 20], [2, 20], [2, 20]], [[1, 20],
 const SITU = {
   double: [
     {vis:MID, cur:[], go:[[2, 8]]},                                                              // 1: D8 in the middle of a leg
-    {vis:MID, cur:[[2, 16]], go:[[2, 20]]},                                                      // 2: second double of the visit
-    {vis:[[140, 100, 100, 65], [60, 45, 45, 60]], cur:[[2, 8]], go:[[2, 20]]},                   // 3: D20 leaves 40, the next dart can win
+    {vis:MID, cur:[[2, 16], [2, 8]], go:[[2, 20]]},                                              // 2: third double of the visit
+    {vis:[[140, 100, 100, 65], [100, 100, 100, 100]], cur:[[2, 8]], go:[[2, 20]]},               // 3: D20 leaves 40, the next dart can win, Léa on 101 can finish
     {vis:[NO3, [100, 100, 100, 100]], cur:[], go:[[2, 25]]}                                                 // 4: first bull leaves the bull for the leg, Léa on 101 can finish
   ],
   triple: [

@@ -36,14 +36,16 @@ test('force: the reference darts without rarity, importance or tension', () => {
   assert.equal(f(T(20), [T(20)]).level, 3);   // the second T20 of a visit
   assert.equal(f(T(20), [T(19)]).level, 3);
   assert.equal(f(D(8)).level, 1);
-  assert.equal(f(D(16), [D(8)]).level, 2);    // the second double
+  assert.equal(f(D(16), [D(8)]).level, 1);    // the second double: 1 point
+  assert.equal(f(D(20), [D(16), D(8)]).level, 2);   // the third: 2
+  assert.equal(f(T(14)).level, 1); assert.equal(f(T(15)).level, 2);   // 42 points count for nothing, 45 for one (plus the triple)
   assert.equal(f(T(20), [T(20), T(19)], 901).level, 3);   // the third triple: 2 + 1 + 2
   assert.equal(f(T(20), [T(20), T(19)]).level, 4);         // ... and 112 left after it: within reach of a finish, +1
 });
 test('force: why is the strongest reason, short and true', () => {
   const f = (d, cur, start) => api.force(at701(cur, start), d).why;
   assert.equal(f(T(3)), '9 points'); assert.equal(f(T(20)), '60 points');
-  assert.equal(f(T(19), [T(20)]), '2e triple'); assert.equal(f(D(16), [D(8)]), '2e double'); assert.equal(f(T(20), [T(20), T(19)], 901), '3e triple');
+  assert.equal(f(T(19), [T(20)]), '2e triple'); assert.equal(f(D(16), [D(8)]), '2e double'); assert.equal(f(D(20), [D(16), D(8)]), '3e double'); assert.equal(f(T(20), [T(20), T(19)], 901), '3e triple');
   assert.equal(f(T(20), [D(8)]), 'double puis triple'); assert.equal(f(BULL, [BULL]), '2e bull');
 });
 test('force: a dart still to throw can win the leg (+2) or the visit brings a finish within reach (+1); an opponent ready to finish adds 1', () => {
