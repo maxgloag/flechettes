@@ -688,7 +688,7 @@ function hit(cx) {
   const laneOf = (w, h, dd) => { const tx = -hw(w, .9) + 10; return {tx, ty: .4 * h, dr: tx + 48 * dd + 4, xr: hw(w, .9) - 5}; };
   const laneF = (w, dd) => { const l = laneOf(w, 0, dd); return Math.max(0, (l.xr - l.dr) / rr); };
   const Fmax = (lv, tm) => {
-    const Fh = (zone.h - below(lv) - (tm ? rise(lv) : 0)) / HK(lv), Wc = Wref;
+    const Fh = Math.min((zone.h - below(lv) - (tm ? rise(lv) : 0)) / HK(lv), Z.Hh * .5), Wc = Wref;   // (a single digit never makes a plate taller than half the screen)
     if (G.disc) return Math.min(Fh, Wref * .86 / r2);
     return Math.min(Fh, tm || !real ? Wc * .9 / rr : laneF(Wc, ds(lv)));
   };
@@ -803,7 +803,6 @@ function hit(cx) {
       }
     }
   });
-  if (cx.dbg !== false) console.error('DBGHIT ' + JSON.stringify({L, seg: cx.m + '/' + cx.n, F: Math.round(F), Wp: Math.round(Wp), Hp: Math.round(Hp), zh: Math.round(zone.h), tm: !!tm, lane, vr}));
   cx.done(len);
 }
 
