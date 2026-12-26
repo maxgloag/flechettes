@@ -35,7 +35,7 @@ const fadeOut = (cx, box, len, ms) => cx.at(len - ms, () => cx.anim(box, [{opaci
 
 // double and triple: 20, 40 (, 60) at each strike, held, gone; the one line (cx.line), if any, under the last strike
 function strikes(cx) {
-  const L = cx.force.level, P = cx.pal(cx.who), len = Kit.DUR[L], box = column(cx.layer({z: 21})), tot = cx.total;
+  const L = cx.force.level, P = cx.pal(cx.who), len = cx.len, box = column(cx.layer({z: 21})), tot = cx.total;
   const num = tag(box, `background:${P.c};color:${P.i}`);
   fit(num, String(tot.at(-1)), WIDTH[L] * cx.W, cx.H * .34); num.textContent = tot[0];
   const gap = parseFloat(num.style.fontSize) * .08;
@@ -53,7 +53,7 @@ function strikes(cx) {
 
 // expr: the name in the player's colour, its gloss under it
 function expr(cx) {
-  const P = cx.pal(cx.who), len = Kit.DUR.expr, {name, sub, level} = cx.expr, box = column(cx.layer({z: 21}));
+  const P = cx.pal(cx.who), len = cx.len, {name, sub, level} = cx.expr, box = column(cx.layer({z: 21}));
   const t = tag(box, `background:${P.c};color:${P.i}`); t.textContent = name; fit(t, name, cx.W * (level >= 3 ? .92 : .76), cx.H * .12);
   const s = tag(box, `background:${INK};color:${PAPER};margin-top:${parseFloat(t.style.fontSize) * .08}px`); s.textContent = sub;
   fit(s, sub, Math.min(cx.W * .88, t.offsetWidth * 1.2), t.offsetHeight * .42);
