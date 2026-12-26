@@ -776,15 +776,15 @@ function lead(cx) {
 const HL = {
   1: {share: .30, f0: 1,   at: 0,   out: 70,  step: 30, amp: .10, hcap: .12},
   2: {share: .34, f0: .86, at: 0,   out: 140, step: 34, amp: .11, hcap: .36},
-  3: {share: .52, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .62},
+  3: {share: .52, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .42},
   4: {share: .94, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .66}
 };
 const BEZ = INK, DG = '0123456789';
 const litOf = (m, n) => n === 25 ? {hub: m === 2 ? 2 : 1} : {i: Math.max(0, ORDER.indexOf(n)), k: m === 3 ? 1 : 3};
 // One text on plates, as big as the width and the height allow; two lines only when that makes it clearly bigger. Cells are placed later (centre + top).
-// floor: the text of a line under a number is read from afar: capitals 26 px high at least (a 37 px body) when the width allows, on two lines if need be
-function linePlate(str, wMax, capH, floor = false) {
-  const F0 = 26 / CAP, up = str.toUpperCase(), one = plateText([up], {x: 0, y: 0, w: wMax, h: floor ? Math.max(capH, F0 * 1.1) : capH});
+// floor = smallest body size of a line under a number: read from afar, capitals 26 px high (a 37 px body), less in a short zone (a phone on its side); on two lines if need be
+function linePlate(str, wMax, capH, floor = 0) {
+  const F0 = floor, up = str.toUpperCase(), one = plateText([up], {x: 0, y: 0, w: wMax, h: floor ? Math.max(capH, F0 * 1.1) : capH});
   const sp = splitLines(up, 2);
   if (sp.length > 1) {
     const two = plateText(sp, {x: 0, y: 0, w: wMax, h: floor ? Math.max(capH * 1.75, F0 * 2.4) : capH * 1.75});
@@ -820,7 +820,7 @@ function hitScene(cx) {
     const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: hc - 2 * pad}, {asp: L === 4 ? 1.1 : ASP});
     const cw = sz.w, ch = sz.h, gp = cw * GAPK, tw = nd * cw + (nd - 1) * gp, pl = {w: tw + 2 * pad, h: ch + 2 * pad, pad, cw, ch, gp};
     const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : L === 3 ? pw * 1.08 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
-    const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3), true) : null;
+    const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3), Math.min(26 / CAP, zone.h * .2)) : null;
     let sb = null;
     if (cx.sub && wantSub && L >= 3) { sb = linePlate(cx.sub, Math.max(ln?.tw ?? pl.w, pl.w), (ln?.h ?? pl.h * .3) * .6); if (sb.fs < 22) sb = null; }
     return {pl, ln, sb, gap, cw, ch, gp, stH: pl.h + (ln ? gap + ln.th : 0) + (sb ? gap + sb.th : 0), stW: Math.max(pl.w, ln?.tw ?? 0, sb?.tw ?? 0)};

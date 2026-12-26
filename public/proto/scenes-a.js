@@ -681,8 +681,8 @@ function hit(cx) {
   // ----- sizes. F = font size of the total at the last strike. The four levels hang on F4, so that a tight half never makes force 4 smaller than force 3
   const Fl = lv => clamp(Wref * [.052, .066, .08, .085][lv - 1], 18, 36), lg = 3, ds = lv => LV[lv].ds * u;
   // The line under the plate: capitals 26 px high at least (a 37 px body), the same at every force; two lines when one is too wide for that (or one line shrunk to fit if two would not do)
-  const emOf = s => twm(s, 100) / 100 + .09, one = line ? Wref / emOf(line) : 0, two = line && one < 26 / CAP ? splitName(line) : [line];
-  const lns = two.length > 1 && Wref / Math.max(...two.map(emOf)) > one * 1.05 ? two : [line], LF = line ? Math.min(26 / CAP, Wref / Math.max(...lns.map(emOf))) : 0, lineH = () => line ? LF * 1.12 * lns.length : 0;
+  const emOf = s => twm(s, 100) / 100 + .09, one = line ? Wref / emOf(line) : 0, two = line && one < Math.min(26 / CAP, zone.h * .2) ? splitName(line) : [line];
+  const lns = two.length > 1 && Wref / Math.max(...two.map(emOf)) > one * 1.05 ? two : [line], LF = line ? Math.min(26 / CAP, zone.h * .2, Wref / Math.max(...lns.map(emOf))) : 0, lineH = () => line ? LF * 1.12 * lns.length : 0;
   const HK = lv => G.disc || lv < 4 ? 1.02 : .84, sp = lv => 2.3 * LV[lv].dep;  // plate height per font size (force 4 hugs its number); room kept for the shadow
   const below = lv => Math.max(line ? lg + lineH() : 0, sp(lv));              // under the plate: the line, or the room of its shadow (the line is written over it)
   const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // dart on the top edge: it rises above it
@@ -698,6 +698,8 @@ function hit(cx) {
   const tm = real && (G.disc || Fmax(4, true) > Fmax(4, false)), lane = real && !tm && !G.disc;   // tm: the dart stands on the top edge; lane: at the bottom left
   const F4 = Fmax(4, tm);
   let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr)); if (L === 3) F = Math.min(F, Math.max(18, Fmax(3, tm)));
+  // forces 3 and 2 stay smaller than the force 4 of the other pack (C's force 4 total is .25 to .38 of its zone high): the weight of a force is the same whoever plays it
+  if (L === 3) F = Math.min(F, .2 * zone.h / CAP); else if (L === 2) F = Math.min(F, .15 * zone.h / CAP);
   let Wp, Hp = HK(L) * F;
   if (L === 4) Wp = Wref;
   else if (L === 3) { Wp = lane ? Wref * .98 : Math.min(Wref * .96, Math.max(Wref * .74, F * rr / .72)); if (lane) for (let w = Wref * .66; w <= Wref * .98; w += 3) if (laneF(w, ds(3)) >= F) { Wp = w; break; } }
