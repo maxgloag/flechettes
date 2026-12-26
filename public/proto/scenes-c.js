@@ -730,7 +730,7 @@ function lead(cx) {
 const HL = {
   1: {share: .30, f0: 1,   at: 0,   out: 70,  step: 30, amp: .10, hcap: .12},
   2: {share: .34, f0: .86, at: 0,   out: 140, step: 34, amp: .11, hcap: .36},
-  3: {share: .66, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .54},
+  3: {share: .66, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .60},
   4: {share: .90, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .62}
 };
 const BEZ = '#0b0f15', DG = '0123456789';
@@ -760,15 +760,23 @@ function hitScene(cx) {
   const Wref = land ? zone.w : W;
   // ----- the number plate
   const pw = Math.min(K.share * Wref, L === 1 ? Math.max(80, ru * .6) : 1e9), pad = clamp(pw * .045, 4, 12);
-  const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: (L === 1 ? Hh * K.hcap : zone.h * K.hcap) - 2 * pad}, {asp: L === 3 ? 1.28 : ASP});
-  const cw = sz.w, ch = sz.h, gp = cw * GAPK, tw = nd * cw + (nd - 1) * gp;
-  const pl = {w: tw + 2 * pad, h: ch + 2 * pad, pad, cw, ch, gp};
-  // ----- the line and its gloss
-  const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
-  const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3)) : null;
-  let sb = null;
-  if (cx.sub && L >= 3) { sb = linePlate(cx.sub, Math.max(ln?.tw ?? pl.w, pl.w), (ln?.h ?? pl.h * .3) * .6); if (sb.fs < 22) sb = null; }
-  const stH = pl.h + (ln ? gap + ln.th : 0) + (sb ? gap + sb.th : 0), stW = Math.max(pl.w, ln?.tw ?? 0, sb?.tw ?? 0);
+  // the plate, its line and its gloss, for a given plate height; level 3 shrinks them (gloss first) until the replay window above keeps a readable height
+  const build = (hc, wantSub) => {
+    const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: hc - 2 * pad}, {asp: L === 3 ? 1.28 : ASP});
+    const cw = sz.w, ch = sz.h, gp = cw * GAPK, tw = nd * cw + (nd - 1) * gp, pl = {w: tw + 2 * pad, h: ch + 2 * pad, pad, cw, ch, gp};
+    const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
+    const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3)) : null;
+    let sb = null;
+    if (cx.sub && wantSub && L >= 3) { sb = linePlate(cx.sub, Math.max(ln?.tw ?? pl.w, pl.w), (ln?.h ?? pl.h * .3) * .6); if (sb.fs < 22) sb = null; }
+    return {pl, ln, sb, gap, cw, ch, gp, stH: pl.h + (ln ? gap + ln.th : 0) + (sb ? gap + sb.th : 0), stW: Math.max(pl.w, ln?.tw ?? 0, sb?.tw ?? 0)};
+  };
+  const hc0 = L === 1 ? Hh * K.hcap : zone.h * K.hcap;
+  let B0 = build(hc0, true);
+  if (L === 3 && !land) {
+    const need = Math.max(105, zone.h * .36);
+    for (const [f, sub] of [[1, true], [1, false], [.85, false], [.7, false], [.6, false]]) { B0 = build(hc0 * f, sub); if (zone.h - B0.stH - 10 >= need) break; }
+  }
+  const {pl, ln, sb, gap, cw, ch, gp, stH, stW} = B0;
   // ----- where it all goes
   let st, win = null, subj = null, vig = false;   // st: the stack of plates {x, y}; win: replay window {x, y, w, h}; subj: where the dart and the segment must stay (window coordinates)
   if (L === 1) {
@@ -795,11 +803,11 @@ function hitScene(cx) {
     st = {x: win.x + (win.w - stW) / 2, y: win.y + win.h - stH - M};
     const small = pl.w * .56 + 22; subj = {x: small, y: 14, w: win.w - small - 16, h: win.h - 28};
   } else if (land) {
-    st = {x: zone.x + zone.w - stW - 4, y: zone.y + (zone.h - stH) / 2}; win = {x: zone.x, y: zone.y, w: zone.w, h: zone.h};
-    subj = {x: 6, y: 6, w: Math.max(80, st.x - win.x - 14), h: win.h - 12};
+    st = {x: zone.x + zone.w - stW - 4, y: zone.y + (zone.h - stH) / 2}; win = {x: zone.x, y: zone.y, w: Math.max(120, st.x - zone.x - 8), h: zone.h};
+    subj = {x: 6, y: 6, w: win.w - 12, h: win.h - 12};
   } else {
-    st = {x: (W - stW) / 2, y: zone.y + zone.h - stH - 4}; win = {x: zone.x + W * .03, y: zone.y, w: zone.w - W * .06, h: zone.h};
-    subj = {x: 6, y: 6, w: win.w - 12, h: Math.max(90, st.y - win.y - 14)};
+    st = {x: (W - stW) / 2, y: zone.y + zone.h - stH - 4}; win = {x: zone.x + W * .03, y: zone.y, w: zone.w - W * .06, h: st.y - zone.y - 8};
+    subj = {x: 6, y: 6, w: win.w - 12, h: win.h - 12};
   }
   if (L === 2 && win) subj = {x: 4, y: 4, w: win.w - 8, h: win.h - 8};
   const pcx = st.x + stW / 2, pby = st.y + stH;   // plate: centre x, and the bottom of the stack (the plate grows from there)
