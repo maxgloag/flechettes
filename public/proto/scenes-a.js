@@ -759,5 +759,101 @@ function hit(cx) {
   cx.done(len);
 }
 
-PACKS.a = {name: 'Cible', s180, tense, win, lead, double: hit, triple: hit};
+// ---------- expr: engraved on the black number ring, which turns one notch; the band unrolls into a big plate ----------
+// A strip of the ring (its own length, thickness and curvature) straightens and grows until it reads from 2 m; the gloss is written under it; then it rolls back into the ring.
+// Level 1..4 sets the size, and from 3 the colour. "Bed and breakfast" serves its second line like a tray, "Bag of nails" rattles.
+const EX = {1: {share: .62, dep: 5}, 2: {share: .78, dep: 7}, 3: {share: .9, dep: 9}, 4: {share: .96, dep: 12}};
+const splitName = s => {   // best balanced split in two lines, or the whole
+  const w = s.split(' '); if (w.length < 2) return [s]; let best = null;
+  for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), k = Math.max(a.length, b.length); if (!best || k < best.k) best = {k, l: [a, b]}; }
+  return best.l;
+};
+// Characters laid along the strip's centre line (curvature kap, 1/px), at normal offset d, centred on s = 0
+function bandText(g, str, size, kap, d, o = {}) {
+  g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; kap = Math.max(kap, 1e-4);
+  const ls = size * .035, ws = [...str].map(ch => g.measureText(ch).width + ls), tot = ws.reduce((a, b) => a + b, 0); let s = -tot / 2;
+  const by = size * CAP / 2, pass = (dx, dy, col) => {
+    g.fillStyle = col; let ss = -tot / 2;
+    [...str].forEach((ch, i) => { const sc = ss + ws[i] / 2, th = kap * sc, x = Math.sin(th) / kap + d * Math.sin(th), y = (1 - Math.cos(th)) / kap - d * Math.cos(th);
+      g.save(); g.translate(x + dx, y + dy); g.rotate(th); g.fillText(ch, 0, by); g.restore(); ss += ws[i]; });
+  };
+  if (o.shadow) pass(size * .035, size * .05, o.shadow);
+  pass(0, 0, o.fill ?? '#f3efe2');
+  return tot;
+}
+function expr(cx) {
+  const {name, sub, id} = cx.expr, L = clamp(Math.round(cx.expr.level) || 1, 1, 4), K = EX[L], m = !cx.rm, len = Kit.DUR.expr, pal = cx.pal(cx.who);
+  const {vis, c0, u} = placement(cx), rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t, Z = zoneOf(cx, c0, u), {W, land, M, zone} = Z;
+  const Wref = land ? zone.w : W - 2 * M, up = String(name).toUpperCase(), sp = 2.3 * K.dep;
+  // ----- the final plate: one or two lines, as large as the width and the height allow
+  const subS = String(sub || ''), Wp = Wref * K.share, widthOf = (s, F) => twm(s, F) + F * .035 * s.length;
+  const fitLines = ls => {
+    const F0 = Wp * .92 / Math.max(...ls.map(s => widthOf(s, 100) / 100)), subH = subS ? 1.4 : 0;
+    // height budget: plate = F * (lines * .95 + .4), gloss = .36 F + gaps
+    const Fh = (zone.h - M - sp - 20) / (ls.length * .95 + .4 + subH * .36 * 1.15);
+    return {ls, F: Math.min(F0, Fh, Wref * .34)};
+  };
+  let lay = fitLines([up]); const two = splitName(up); if (two.length === 2) { const t = fitLines(two); if (t.F > lay.F * 1.25) lay = t; }
+  const {ls, F} = lay, plateH = F * (ls.length * .95 + .4), subF = subS ? Math.min(Math.max(F * .4, 22), fitInk(MG, subS, Wref * .94, 999)) : 0, gap = 10;
+  const sag = Math.min(.04 * Wp, 16), kap1 = 8 * sag / (Wp * Wp), gh = plateH + sag + (subS ? gap + subF * 1.15 : 0);
+  const dest = {x: land ? zone.x + zone.w / 2 : W / 2, y: zone.y + (zone.h - sp - gh) / 2 + plateH / 2};
+  // ----- the strip as it sits on the ring (top of the ring), engraved with the whole name on one line
+  const rc = (R.dOut + R.num) / 2, Pr = {x: c0.x, y: c0.y - rc * u}, h0 = (R.num - R.dOut) * u, kap0 = 1 / (rc * u), f0 = h0 * .62 / CAP;
+  const oneF = Math.min(F, Wp * .92 / (widthOf(up, 100) / 100)), L0 = Math.max(twm(up, f0) + f0 * .035 * up.length + 26, 110), reflow = ls.length > 1;
+  const ts = cx.strike(2, L, {at: 130, gap: 380}), tC = len - 260, TURN = 18 * RAD;
+  const sd = cx.snd; sd.noise({at: 0, dur: 50, f: 2600, q: 3, vol: .12}); sd.noise({at: 520, dur: 40, f: 1800, q: 2.5, vol: .14}); sd.tone({at: 520, f: 150, to: 70, dur: 120, vol: .2});
+  sd.noise({at: tC + 200, dur: 40, f: 2200, q: 2.5, vol: .12});
+  const poly = (kap, Lc, h) => {   // the strip as a path around its centre point, curving down on both sides
+    const p = new Path2D(), N = 36, pt = (s, d) => { const th = kap * s; return [Math.sin(th) / kap + d * Math.sin(th), (1 - Math.cos(th)) / kap - d * Math.cos(th)]; };
+    for (let i = 0; i <= N; i++) { const [x, y] = pt(-Lc / 2 + Lc * i / N, h / 2); i ? p.lineTo(x, y) : p.moveTo(x, y); }
+    for (let i = N; i >= 0; i--) { const [x, y] = pt(-Lc / 2 + Lc * i / N, -h / 2); p.lineTo(x, y); }
+    p.closePath(); return p;
+  };
+  const face = L >= 4 ? pal.c : '#101216', ink = L >= 4 ? pal.i : '#f3efe2', edge = L === 3 ? pal.c : PAPER;
+  cx.canvas((g, t) => {
+    const tt = m ? t : 1e5, sh = shake(t, false);
+    if (!vis) padBoard(g, c0, u, rimCol, eOut(prog(t, 0, 200)) * (1 - prog(t, len - 150, len)));
+    const eo = m ? eB(prog(t, 140, 520), 1.1) : 1, ec = m ? eInP(prog(t, tC, len - 40), 2) : 0, e = eo * (1 - ec), fadeA = m ? 1 : prog(t, 0, 150) * (1 - prog(t, len - 150, len));
+    // the number ring: it turns one notch, its numbers fade, and come back when the strip rolls in
+    if (m) {
+      const rot = TURN * eIO(prog(t, 0, 240)) * (1 - eIO(prog(t, tC, len - 40))), na = (1 - prog(t, 90, 300)) + prog(t, tC + 120, len - 20);
+      g.save(); g.translate(c0.x, c0.y); g.scale(u, u);
+      g.fillStyle = BACK; g.beginPath(); g.arc(0, 0, R.num, 0, TAU); g.arc(0, 0, R.dOut, 0, TAU, true); g.fill('evenodd');
+      if (na > .01) { g.font = `800 25px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = `rgba(243,239,226,${clamp(na)})`; board().q.forEach(q => { const a = rot, x = q.lx * Math.cos(a) - q.ly * Math.sin(a), y = q.lx * Math.sin(a) + q.ly * Math.cos(a); g.fillText(q.n, x, y); }); }
+      g.restore();
+    }
+    // the strip
+    const Lc = lerp(L0, Wp, e), h = lerp(h0, plateH, e), kap = lerp(kap0, kap1, clamp(e) ** .6);
+    const lift = m ? eOut(prog(t, 60, 260)) * (1 - ec) : 1, depth = K.dep * lift, pos = {x: lerp(Pr.x, dest.x, e), y: lerp(Pr.y, dest.y, e)};
+    if (id === 'nails' && m && t > 520 && t < tC) { const age = t - 520, k = Math.exp(-age / 200); pos.x += Math.sin(age * .09) * 4 * k; }
+    const P = poly(kap, Lc, h), edgeA = m ? prog(t, 30, 160) * (1 - prog(ec, .6, 1)) : 1;
+    g.save(); g.globalAlpha *= fadeA; g.translate(pos.x, pos.y);
+    if (depth > .3) {
+      g.save(); g.translate(depth * 1.5, depth * 2.3); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(P); g.restore();
+      const n = Math.ceil(depth); for (let j = n; j >= 1; j--) { g.save(); g.translate(.58 * depth * j / n, .82 * depth * j / n); g.fillStyle = darker(face, .5); g.fill(P); g.restore(); }
+    }
+    g.fillStyle = face; g.fill(P); g.save(); g.globalAlpha *= edgeA; g.strokeStyle = edge; g.lineWidth = L === 3 ? 3.2 : 2.4; g.lineJoin = 'round'; g.stroke(P); g.restore();
+    // the engraving: the whole name on one line at first, then the final lines
+    const ta = m ? prog(t, 40, 200) * (1 - prog(ec, .4, .9)) : 1, x = reflow ? prog(e, .35, .65) : 1, fs1 = lerp(f0, oneF, clamp(e)), fsN = lerp(f0, F, clamp(e));
+    const sty = {fill: ink, shadow: L >= 4 ? null : INK};
+    if (reflow ? x < 1 : true) { g.save(); g.globalAlpha *= ta * (reflow ? 1 - x : 1); bandText(g, up, fs1, kap, 0, sty); g.restore(); }
+    if (reflow && x > 0) {
+      ls.forEach((s, i) => {
+        const d = ((ls.length - 1) / 2 - i) * fsN * .98; let dy = 0, a = 1;
+        if (id === 'bnb' && i === 1 && m) { const p = prog(t, 520, 880), bk = 1 - (1 - p) ** 3 * Math.cos(p * 9); dy = (1 - bk) * 46; a = prog(t, 500, 560); }
+        g.save(); g.globalAlpha *= ta * x * a; if (id === 'bnb' && i === 1 && m) { g.clip(P); }
+        g.translate(0, dy); bandText(g, s, fsN, kap, d, sty); g.restore();
+      });
+    }
+    g.restore();
+    // the gloss, under the plate
+    if (subS && t >= 520 && (m ? ec < .3 : true)) {
+      const q = m ? prog(t, 520, 720) : 1, yy = dest.y + plateH / 2 + sag + gap + subF * .55, a = m ? q * (1 - prog(ec, .05, .3)) : fadeA;
+      txt(g, subS, dest.x, yy + (1 - q) * 10, subF, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a});
+    }
+  });
+  cx.done(len);
+}
+
+PACKS.a = {name: 'Cible', s180, tense, win, lead, double: hit, triple: hit, expr};
 })();
