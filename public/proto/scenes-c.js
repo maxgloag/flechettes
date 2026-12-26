@@ -763,8 +763,8 @@ function lead(cx) {
 const HL = {
   1: {share: .30, f0: 1,   at: 0,   out: 70,  step: 30, amp: .10, hcap: .12},
   2: {share: .34, f0: .86, at: 0,   out: 140, step: 34, amp: .11, hcap: .36},
-  3: {share: .66, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .60},
-  4: {share: .90, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .62}
+  3: {share: .52, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .62},
+  4: {share: .94, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .66}
 };
 const BEZ = '#0b0f15', DG = '0123456789';
 const litOf = (m, n) => n === 25 ? {hub: m === 2 ? 2 : 1} : {i: Math.max(0, ORDER.indexOf(n)), k: m === 3 ? 1 : 3};
@@ -784,12 +784,14 @@ const stackCells = (pl, cxm, top) => { const gp = pl.fs * .1; pl.cells.forEach(c
 function zoneOf(cx) {
   const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10;
   const P = cx.toScreen(cx.x ?? 0, cx.y ?? 0), Cb = cx.toScreen(0, 0), Eb = cx.toScreen(R.rim, 0), ru = Math.hypot(Eb.x - Cb.x, Eb.y - Cb.y);
+  // never over "Raté" and "Annuler": the zone stops above them
+  const tops = ['missBtn', 'undoBtn'].map(i => document.getElementById(i)?.getBoundingClientRect().top).filter(v => v > 40), bot = Math.min(Hh, ...tops);
   let zone;
-  if (land) { const bx = Cb.x + ru + 14; zone = Cb.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: Hh - 2 * M} : {x: M, y: M, w: Cb.x - ru - 14 - M, h: Hh - 2 * M}; }
-  else { const up = P.y - 36 - M, down = Hh - M - (P.y + 36), low = P.y <= Cb.y + 8;   // opposite half of the board, unless it is much tighter
+  if (land) { const bx = Cb.x + ru + 14; zone = Cb.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: bot - 2 * M} : {x: M, y: M, w: Cb.x - ru - 14 - M, h: bot - 2 * M}; }
+  else { const up = P.y - 36 - M, down = bot - M - (P.y + 36), low = P.y <= Cb.y + 8;   // opposite half of the board, unless it is much tighter
     const pref = low ? down : up, other = low ? up : down, flip = pref < 170 && other > pref * 1.15 || other > pref * 1.6;   // a tight opposite half gives way
     zone = (low ? flip : !flip) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down}; }
-  return {W, H, Hh, land, M, P, Cb, ru, zone};
+  return {W, H, Hh: bot, land, M, P, Cb, ru, zone};
 }
 
 function hitScene(cx) {
@@ -801,9 +803,9 @@ function hitScene(cx) {
   const pw = Math.min(K.share * Wref, L === 1 ? Math.max(80, ru * .6) : 1e9), pad = clamp(pw * .045, 4, 12);
   // the plate, its line and its gloss, for a given plate height; level 3 shrinks them (gloss first) until the replay window above keeps a readable height
   const build = (hc, wantSub) => {
-    const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: hc - 2 * pad}, {asp: L === 3 ? 1.28 : ASP});
+    const sz = flapText('0'.repeat(Math.max(2, nd)), {x: 0, y: 0, w: pw - 2 * pad, h: hc - 2 * pad}, {asp: L === 4 ? 1.1 : ASP});
     const cw = sz.w, ch = sz.h, gp = cw * GAPK, tw = nd * cw + (nd - 1) * gp, pl = {w: tw + 2 * pad, h: ch + 2 * pad, pad, cw, ch, gp};
-    const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
+    const lw = Math.min(L === 1 ? Wref * .5 : L === 2 ? Wref * .66 : L === 3 ? pw * 1.08 : Wref * .92, land ? zone.w : W - 2 * M), gap = Math.max(5, pl.w * .04);
     const ln = cx.line ? linePlate(cx.line, lw, pl.h * (L === 1 ? .62 : L === 2 ? .56 : L === 3 ? .34 : .3)) : null;
     let sb = null;
     if (cx.sub && wantSub && L >= 3) { sb = linePlate(cx.sub, Math.max(ln?.tw ?? pl.w, pl.w), (ln?.h ?? pl.h * .3) * .6); if (sb.fs < 22) sb = null; }
@@ -811,10 +813,7 @@ function hitScene(cx) {
   };
   const hc0 = L === 1 ? Hh * K.hcap : zone.h * K.hcap;
   let B0 = build(hc0, true);
-  if (L === 3 && !land) {
-    const need = Math.max(105, zone.h * .36);
-    for (const [f, sub] of [[1, true], [1, false], [.85, false], [.7, false], [.6, false]]) { B0 = build(hc0 * f, sub); if (zone.h - B0.stH - 10 >= need) break; }
-  }
+  if (L >= 3) for (const [f, sub] of [[1, true], [1, false], [.85, false], [.7, false], [.6, false]]) { B0 = build(hc0 * f, sub); if (B0.stH <= zone.h - 16) break; }   // the block always fits above the buttons
   const {pl, ln, sb, gap, cw, ch, gp, stH, stW} = B0;
   // ----- where it all goes
   let st, win = null, subj = null, vig = false;   // st: the stack of plates {x, y}; win: replay window {x, y, w, h}; subj: where the dart and the segment must stay (window coordinates)
@@ -838,15 +837,15 @@ function hitScene(cx) {
     if (vig) win = {x: x + (stW - pl.w) / 2, y: y0, w: pl.w, h: vh};
   } else if (L === 4) {
     // wide window; the plate starts small in its bottom-left corner, the last strike makes it fill the frame
-    win = land ? {x: zone.x - 8, y: 0, w: W - zone.x + 8, h: Hh} : {x: 0, y: zone.y - 4, w: W, h: zone.h + 8 + M};
+    win = land ? {x: zone.x - 8, y: 0, w: W - zone.x + 8, h: Hh} : {x: 0, y: zone.y - 4, w: W, h: zone.h + 4};
     st = {x: win.x + (win.w - stW) / 2, y: win.y + win.h - stH - M};
     const small = pl.w * .56 + 22; subj = {x: small, y: 14, w: win.w - small - 16, h: win.h - 28};
-  } else if (land) {
-    st = {x: zone.x + zone.w - stW - 4, y: zone.y + (zone.h - stH) / 2}; win = {x: zone.x, y: zone.y, w: Math.max(120, st.x - zone.x - 8), h: zone.h};
-    subj = {x: 6, y: 6, w: win.w - 12, h: win.h - 12};
   } else {
-    st = {x: (W - stW) / 2, y: zone.y + zone.h - stH - 4}; win = {x: zone.x + W * .03, y: zone.y, w: zone.w - W * .06, h: st.y - zone.y - 8};
-    subj = {x: 6, y: 6, w: win.w - 12, h: win.h - 12};
+    // level 3: ONE block, the replay window with the total in its empty half (the side away from the tip), all above the buttons
+    const subRight = P.x >= Cb.x - 4;
+    win = land ? {x: zone.x, y: zone.y, w: zone.w, h: zone.h} : {x: zone.x + W * .02, y: zone.y, w: zone.w - W * .04, h: zone.h};
+    st = {x: subRight ? win.x + 8 : win.x + win.w - stW - 8, y: win.y + win.h - stH - 8};
+    subj = {x: subRight ? stW + 22 : 6, y: 6, w: Math.max(90, win.w - stW - 28), h: win.h - 12};
   }
   if (L === 2 && win) subj = {x: 4, y: 4, w: win.w - 8, h: win.h - 8};
   const pcx = st.x + stW / 2, pby = st.y + stH;   // plate: centre x, and the bottom of the stack (the plate grows from there)
