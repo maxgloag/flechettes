@@ -135,14 +135,14 @@ const barH = () => parseFloat(getComputedStyle(document.documentElement).getProp
 const layout180 = (W, H) => {
   if (W > H * 1.15) {
     const qs = H * .82 / 182;
-    return {land: true, qs, qx: W * .19, qy: H * .5, tx: W * .64, ty: H * .4, tw: W * .6, tmaxH: H * .56, bandY: H * .84, bandH: H * .22, bandX0: W * .36, nx: W * .68, nw: W * .58};
+    return {land: true, qs, qx: W * .19, qy: H * .5, tx: W * .64, ty: H * .34, tw: W * .6, tmaxH: H * .46, subY: H * .635, subH: H * .075, bandY: H * .85, bandH: H * .22, bandX0: W * .36, nx: W * .68, nw: W * .58};
   }
   const qs = Math.min(H * .56 / 182, W * .6 / 53);
-  return {land: false, qs, qx: W / 2, qy: H * .06 + 91 * qs, tx: W / 2, ty: H * .66, tw: W * .94, tmaxH: H * .3, bandY: H * .885, bandH: H * .15, bandX0: -20, nx: W / 2, nw: W * .9};
+  return {land: false, qs, qx: W / 2, qy: H * .06 + 91 * qs, tx: W / 2, ty: H * .61, tw: W * .94, tmaxH: H * .27, subY: H * .79, subH: H * .06, bandY: H * .9, bandH: H * .13, bandX0: -20, nx: W / 2, nw: W * .9};
 };
 
 function s180(cx) {
-  const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase();
+  const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase(), sub = String(cx.sub ?? '').toUpperCase();
   const {vis, c0, u} = placement(cx), B = board();
   const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
   const real = cx.darts.length > 0, darts = (real ? cx.darts : triple20()).map(d => ({x: d.x, y: d.y}));
@@ -194,7 +194,7 @@ function s180(cx) {
   // --- score count in the row, shown once the layer hides it (t = 300 ms), counted down at the end
   let shown = null; const setRem = v => { if (v !== shown && rem) { shown = v; cx.text(rem, String(v)); } };
   setRem(before);
-  let F = 0, name0 = 0, nameS = 0, bandH = 0, L = null;
+  let F = 0, name0 = 0, nameS = 0, bandH = 0, subS = 0, L = null;
 
   cx.canvas((g, t) => {
     const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
@@ -202,6 +202,7 @@ function s180(cx) {
       const Hh = H - barH();
       L = layout180(W, Hh); F = fitInk(g, '180', L.tw, 9999); F = Math.min(F, L.tmaxH / CAP);
       nameS = fit(g, name, L.nw, Math.min(L.bandH / (CAP + .46), W * .3)); bandH = nameS * (CAP + .46);
+    subS = sub ? fitInk(g, sub, L.tw * .62, L.subH / CAP) : 0;
     }
     if (t >= cnt0) setRem(Math.round(lerp(before, after, eOut(prog(t, cnt0, cnt1)))));
     // background goes dark, comes back at the end
@@ -269,6 +270,7 @@ function s180(cx) {
       if (m) { sc = cur < 2 ? lerp(.7, 1, eBack(prog(p, 0, 220))) : p < 130 ? lerp(1.28, .985, eOut5(p / 130)) : lerp(.985, 1, eOut(prog(p, 130, 300))); sc *= 1 - .18 * (1 - outA); }
       else a = prog(p, 0, 120);
       txt(g, s, L.tx, L.ty, sz, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a: a * outA});
+      if (subS && cur === 2) { const q = m ? prog(p, 120, 340) : prog(p, 0, 150); txt(g, sub, L.tx, L.subY + (m ? (1 - eOut(q)) * 14 : 0), subS, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * outA}); }
     }
     // --- the name on a band in the player colour
     if (t >= K.nm && outA > 0) {
