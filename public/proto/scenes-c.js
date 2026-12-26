@@ -388,8 +388,8 @@ function s180(cx) {
   const m = !cx.rm, who = cx.who, pal = cx.pal(who), name = String(cx.names[who] ?? '').toUpperCase();
   const fallback = [-4, 0, 4].map(d => pt3(105, (-90 + d) * RAD));
   const tips = [0, 1, 2].map(i => cx.darts[i] ? [cx.darts[i].x, -cx.darts[i].y, 0] : fallback[i]);
-  const TILT = [[-.17, .30], [.18, .22], [.0, .30]], L0 = [440, 380, 560];
-  const KEYS = [[[430, L0[0]], [780, 50, eOut], [900, 0, eIn]], [[1040, L0[1]], [1280, 34, eOut], [1400, 0, eIn]], [[1600, L0[2]], [1950, 70, eOut], [2200, 24, eOut], [2430, 14], [2480, 0, eIn]]];
+  const TILT = [[-.17, .30], [.18, .22], [.36, .28]], L0 = [440, 380, 560];
+  const KEYS = [[[430, L0[0]], [780, 50, eOut], [900, 0, eIn]], [[1040, L0[1]], [1280, 34, eOut], [1400, 0, eIn]], [[1600, L0[2]], [1950, 70, eOut], [2200, 36, eOut], [2430, 24], [2480, 0, eIn]]];
   const HIT = [900, 1400, 2480];
   const D = tips.map((tip, i) => ({tip, a: nrm([TILT[i][0], TILT[i][1], 1]), roll0: [.35, 1.1, .7][i], L0: L0[i], keys: KEYS[i], hit: HIT[i]}));
   const GC = tips.reduce((s, p) => add(s, mul(p, 1 / 3)), [0, 0, 0]);
@@ -404,9 +404,9 @@ function s180(cx) {
   const layout = (W, H) => {
     const land = W > H * 1.15, Hh = H - barH(), inner = land ? {x: W * .58 + 14, y: 14, w: W * .42 - 28, h: Hh - 28} : {x: 14, y: Hh * .575 + 14, w: W - 28, h: Hh * .425 - 28};
     const dBox = {x: inner.x, y: inner.y, w: inner.w, h: inner.h * .6}, nBox = {x: inner.x, y: inner.y + inner.h * .66, w: inner.w, h: inner.h * .34};
-    const dg = flapText('180', dBox, {asp: 1.3}), nm = flapText(name, nBox, {maxLines: 2, wcap: dg.w * .8});
+    const dg = flapText('180', dBox, {asp: 1.3}), nm = nameFlaps(name, nBox, {maxLines: 2, wcap: dg.w * .8});
     const dEnd = spin(dg.cells, T.dig, {step: 55, flips: k => 6 + 2 * k, seed: 3});
-    const nEnd = spin(nm.cells, T.nm, {step: 44, flips: () => 3, delay: (k, c) => k * Math.min(40, 360 / Math.max(1, nm.cells.length)), seed: 9});
+    const nEnd = armName(nm, T.nm, {seed: 9});
     digits = dg; nameT = nm;
     const band = land ? {x: W * .58, y: 0, w: W * .42, h: Hh, land} : {x: 0, y: Hh * .575, w: W, h: Hh * .425 + 400, land};
     return {land, Hh, band, dEnd, nEnd};
@@ -425,14 +425,16 @@ function s180(cx) {
     if (t >= T.out + 120) setRem(Math.round(lerp(before, after, eOut(prog(t, T.out + 120, T.x1 + 200)))));
     // camera: the last view is fitted above the display, the three darts together
     const fin = L.fin ??= fitCam(cam({c: add(GC, [0, 22, 62]), d: 195, th: 60 * RAD, ph: 220 * RAD}), [...tips.flatMap((tp, i) => dartPts(tp, D[i].a)), ...geo().q[0].pieces[1].poly], L.land ? {x: 10, y: 10, w: W * .58 - 20, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .575 - 24}, W, Hh);
+    // first view: the triple 20 and its number, big in the upper half, the first dart comes in from below
+    L.c1 ??= fitCam(cam({c: add(GC, [0, 20, 0]), d: 150, th: 54 * RAD, ph: -112 * RAD}), [...geo().q[0].pieces[1].poly, geo().q[0].lab, ...tips], L.land ? {x: W * .12, y: 10, w: W * .76, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .56}, W, Hh, 1.8);
     let spec;
     if (!m) spec = fin;
-    else if (t < T.cut2) spec = cam({c: add(GC, [0, 0, 10]), d: lerp(235, 205, prog(t, 450, T.cut2)), th: 58 * RAD, ph: -152 * RAD, zoom: lz});
+    else if (t < T.cut2) { const c1 = L.c1; spec = {...c1, zoom: c1.zoom * lerp(1, 1.07, eIO(prog(t, 450, T.cut2)))}; }
     else if (t < T.cut3) { const p = prog(t, T.cut2, T.cut3); spec = cam({c: add(tips[0], [0, 0, 40]), d: lerp(104, 88, p), th: 83 * RAD, ph: lerp(-128, -104, p) * RAD, uz: 1, zoom: lz}); }
     else {
       const s3 = dartState(D[2], Math.min(t, HIT[2]), m), c3 = add(tips[2], [0, 4, 0]);
       let kick = t > HIT[2] ? -9 * Math.exp(-(t - HIT[2]) / 70) : 0;
-      const off = [-22, 76, 0], end3 = camFromPos(add(add(tips[2], mul(D[2].a, 105)), off), c3, {zoom: lz, ay: .38});
+      const off = [-36, 88, 0], end3 = camFromPos(add(add(tips[2], mul(D[2].a, 105)), off), c3, {zoom: lz, ay: .38});
       spec = t < T.pb0 ? camFromPos(add(add(s3.tip, mul(D[2].a, 105 + kick)), off), c3, {zoom: lz, ay: .38}) : mixCam(end3, fin, eIO(prog(t, T.pb0, T.pb1)));
     }
     const V = makeView(spec, W, Hh);
@@ -457,8 +459,6 @@ function s180(cx) {
         g.restore();
       }
     }
-    // the one flash of the scene: the third dart hits
-    const fl = m ? 1 - eOut(prog(t, HIT[2], HIT[2] + 120)) : 0; if (fl > 0 && t >= HIT[2]) { g.fillStyle = `rgba(246,247,249,${.5 * fl})`; g.fillRect(0, 0, W, H); }
     g.restore();
     if (m && t >= T.w0 && t < T.w1) wipeBand(g, W, H, eIO(prog(t, T.w0, T.w1)), pal.c);
     if (m && t > T.out) wipeBand(g, W, H, 1 - eIO(prog(t, T.out, T.x1)), pal.c);
@@ -481,8 +481,8 @@ function win(cx) {
     lit = {i, k: fin.m === 3 ? 1 : fin.m === 2 ? 3 : (r ?? 132) < R.tIn ? 0 : 2};
     T = last ? [last.x, -last.y, 0] : pt3(fin.m === 3 ? 105 : fin.m === 2 ? 160 : 132, (i * 18 - 90) * RAD);
   }
-  const a = nrm([.04, .24, 1]), L0 = 900;
-  const keys = [[420, L0], [1150, 300, eIn2], [1550, 128, eOut], [2300, 104, eOut2], [2560, 0, eIn]];
+  const a = nrm([.04, .24, 1]), L0 = 650;
+  const keys = [[420, L0], [1150, 260, eIn2], [1550, 96, eOut], [2300, 62, eOut2], [2560, 0, eIn]];
   const HIT = 2560;
   const wd = {tip: T, a, roll0: .4, L0, keys, hit: HIT};
   const side = T[0] > 8 ? 1 : -1;   // the camera turns toward the board's middle, where there is room
@@ -522,17 +522,18 @@ function win(cx) {
     // --- the camera. The dart is the subject: it is always fitted to a share of the screen, whatever the angle
     const lp = lit.hub ? (lit.hub === 1 ? geo().obull : geo().bull).poly : geo().q[lit.i].pieces[lit.k].poly, ql = lit.hub ? [] : [geo().q[lit.i].lab];
     const phE = (side > 0 ? 255 : -75) * RAD, Tc = add(T, [0, 0, 18]), finPos = add(Tc, mul(dirOf(58 * RAD, phE), 170));
-    const finArea = L.land ? {x: 10, y: 10, w: W * .58 - 20, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * (.46) - 20};
+    const finArea = L.land ? {x: 10, y: 10, w: W * .58 - 20, h: Hh - 20} : {x: 10, y: 10, w: W - 20, h: Hh * .46 - 46};
     const fitS = L.fit ??= fitCam(camFromPos(finPos, Tc, {}), [...dartPts(T, a), ...lp, ...ql], finArea, W, Hh);
     let spec;
     if (!m) spec = fitS;
     else {
       // orbit around the dart's middle: from below and to the side, to the final view
-      const e = eIO(prog(t, tm.orb0, tm.orb1)), th = lerp(36, 62, e) * RAD, ph = phE + side * lerp(62, 0, e) * RAD;
-      const mid = add(ws.tip, mul(ws.a, 66)), pos = add(mid, mul(dirOf(th, ph), lerp(120, 150, e)));
-      const frac = lerp(.62, .84, eIO(prog(t, tm.dive + 500, tm.orb0 + 300)));
-      const area = {x: 10, y: Hh * (.5 - frac / 2), w: W - 20, h: Hh * frac};
-      const sp = fitCam(camFromPos(pos, mid, {}), dartPts(ws.tip, ws.a), area, W, Hh, 5);
+      const e = eIO(prog(t, tm.orb0, tm.orb1)), th = lerp(48, 60, e) * RAD, ph = phE + side * lerp(62, 0, e) * RAD;
+      const mid = add(ws.tip, mul(ws.a, 66)), base = camFromPos(add(mid, mul(dirOf(th, ph), lerp(120, 150, e))), mid, {}), dp = dartPts(ws.tip, ws.a);
+      // approach: the dart alone, more than half the height. Time stopped: the dart still huge, with the spot it is about to hit under its tip
+      const spA = fitCam(base, dp, {x: 10, y: Hh * .19, w: W - 20, h: Hh * .62}, W, Hh, 5);
+      const spH = fitCam(base, [...dp, T], {x: 10, y: 6, w: W - 20, h: Hh - 12}, W, Hh, 5);
+      const sp = mixCam(spA, spH, eIO(prog(t, 1450, 1950)));
       spec = mixCam(sp, fitS, eIO(prog(t, HIT - 80, HIT + 760)));
     }
     const V = makeView(spec, W, Hh);
@@ -588,36 +589,41 @@ function tense(cx) {
   if (m) { sd.tone({at: 640, f: 190, to: 80, dur: 130, vol: .26}); sd.noise({at: 640, dur: 40, f: 2400, q: 2.5, vol: .22}); clacks(sd, landings(cells), .06); }
   else sd.tone({at: 0, f: 190, to: 80, dur: 120, vol: .2});
   cx.say(`Balle de manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`);
+  // the number of the segment is printed outside the double: the frame takes it in, so nothing is drawn over it
+  const numAt = f.n === 25 ? null : P2((R.dOut + R.num) / 2 + 2, (Math.max(0, ORDER.indexOf(f.n)) * 18 - 90) * RAD);
   const geom = () => {
     const pts = poly.map(([x, y]) => cx.toScreen(x, y)), P = cx.toScreen(mid[0], mid[1]), C = cx.toScreen(0, 0), E = cx.toScreen(R.rim, 0);
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; pts.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
-    return {pts, P, C, s: Math.max(24, Math.max(x1 - x0, y1 - y0) / 2 + 9), ru: Math.hypot(E.x - C.x, E.y - C.y)};
+    const all = numAt ? [...pts, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => cx.toScreen(numAt[0] + sx * 12, numAt[1] + sy * 12))] : pts;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; all.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+    const pd = 8, cxb = (x0 + x1) / 2, cyb = (y0 + y1) / 2, hw = Math.max(24, (x1 - x0) / 2 + pd), hh = Math.max(24, (y1 - y0) / 2 + pd);
+    return {pts, P, C, ru: Math.hypot(E.x - C.x, E.y - C.y), box: {x: cxb, y: cyb, hw, hh}};
   };
   const INKA = 'rgba(11,13,16,.75)';
   const cvh = cx.canvas((g, t) => {
-    const W = g.canvas.clientWidth, H = g.canvas.clientHeight, G = geom(), {P, C, s} = G;
+    const W = g.canvas.clientWidth, H = g.canvas.clientHeight, G = geom(), {P, C, box} = G;
     const e = m ? kf(t, [[0, 0], [520, 1.035, eOut5], [640, 1, eIO]]) : 1, lock = m ? prog(t, 640, 720) : 1, veil = m ? eOut(prog(t, 0, 520)) : 1;
-    // a light veil over the board, with the piece left open
-    g.save(); g.beginPath(); g.arc(C.x, C.y, G.ru, 0, TAU); G.pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath(); g.fillStyle = `rgba(5,7,10,${.35 * veil})`; g.fill('evenodd'); g.restore();
-    // two fine wires cross on the piece (they stop short of the frame)
-    g.save(); g.beginPath(); g.arc(C.x, C.y, G.ru * 1.04, 0, TAU); g.rect(P.x - s - 4, P.y - s - 4, 2 * s + 8, 2 * s + 8); g.clip('evenodd');
+    const bx0 = box.x - box.hw, bx1 = box.x + box.hw, by0 = box.y - box.hh, by1 = box.y + box.hh;
+    // a light veil over the board, with the framed piece and its number left open
+    g.save(); g.beginPath(); g.arc(C.x, C.y, G.ru, 0, TAU); g.clip(); g.beginPath(); g.rect(0, 0, W, H); g.rect(bx0, by0, 2 * box.hw, 2 * box.hh); g.fillStyle = `rgba(5,7,10,${.35 * veil})`; g.fill('evenodd'); g.restore();
+    // two fine wires cross on the piece and stop at the frame's outer edge
+    g.save(); g.beginPath(); g.arc(C.x, C.y, G.ru * 1.04, 0, TAU); g.clip(); g.beginPath(); g.rect(0, 0, W, H); g.rect(bx0 - 4, by0 - 4, 2 * box.hw + 8, 2 * box.hh + 8); g.clip('evenodd');
     const lx = lerp(W / 2, P.x, e), ly = lerp(H / 2, P.y, e);
     [[INKA, 3.6], ['rgba(246,247,249,.92)', 1.5]].forEach(([col, w]) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, H); g.moveTo(0, ly); g.lineTo(W, ly); g.stroke(); });
     g.restore();
-    // four corner brackets leave the screen corners and settle on the piece
-    const arm = clamp(s * .9, 14, 26), bw = lerp(3, 5.6, lock);
+    // four sharp corner brackets leave the screen corners and settle on the frame
+    const arm = clamp(Math.min(box.hw, box.hh) * .32, 9, 17), bw = lerp(3, 5.6, lock);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
-      const hx = sx > 0 ? W - 8 : 8, hy = sy > 0 ? H - 8 : 8, bx = P.x + sx * s, by = P.y + sy * s, x = lerp(hx, bx, e), y = lerp(hy, by, e);
-      [[INKA, bw + 3.4], [PAPER, bw]].forEach(([col, w]) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'square'; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(x - sx * arm, y); g.lineTo(x, y); g.lineTo(x, y - sy * arm); g.stroke(); });
+      const hx = sx > 0 ? W - 8 : 8, hy = sy > 0 ? H - 8 : 8, bx = box.x + sx * box.hw, by = box.y + sy * box.hh, x = lerp(hx, bx, e), y = lerp(hy, by, e);
+      [[INKA, bw + 3.4], [PAPER, bw]].forEach(([col, w]) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(x - sx * arm, y); g.lineTo(x, y); g.lineTo(x, y - sy * arm); g.stroke(); });
     });
     // the label, hooked under the brackets, toward the middle of the board
     let vx = C.x - P.x, vy = C.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 4) { vx = 0; vy = -1; } else { vx /= vl; vy /= vl; }
-    const hx = Math.abs(vx) * LW / 2 + Math.abs(vy) * LH / 2, hy = Math.abs(vx) * LH / 2 + Math.abs(vy) * LW / 2, dd = s + 12 + Math.max(Math.abs(vx) * LW / 2 + Math.abs(vy) * LH / 2, 0);
-    const lcx = clamp(P.x + vx * dd, LW / 2 + 6, W - LW / 2 - 6), lcy = clamp(P.y + vy * dd, LH / 2 + 6, H - LH / 2 - 6), lx0 = lcx - LW / 2, ly0 = lcy - LH / 2;
+    const hx = Math.abs(vx) * LW / 2 + Math.abs(vy) * LH / 2, hy = Math.abs(vx) * LH / 2 + Math.abs(vy) * LW / 2, ex = Math.min(box.hw / Math.max(Math.abs(vx), 1e-3), box.hh / Math.max(Math.abs(vy), 1e-3)) + 6, dd = ex + 8 + hx;
+    const lcx = clamp(box.x + vx * dd, LW / 2 + 6, W - LW / 2 - 6), lcy = clamp(box.y + vy * dd, LH / 2 + 6, H - LH / 2 - 6), lx0 = lcx - LW / 2, ly0 = lcy - LH / 2;
     const show = m ? eOut(prog(t, 560, 700)) : 1;
     if (show > 0) {
       g.save(); g.globalAlpha = show;
-      g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(P.x + vx * s, P.y + vy * s); g.lineTo(lcx - vx * hx, lcy - vy * hy); g.stroke();
+      g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(box.x + vx * ex, box.y + vy * ex); g.lineTo(lcx - vx * hx, lcy - vy * hy); g.stroke();
       g.beginPath(); rr(g, lx0, ly0, LW, LH, 6); g.fillStyle = '#0b0f15'; g.fill(); g.strokeStyle = PAPER; g.lineWidth = 2.5; g.stroke();
       g.fillStyle = pal.c; g.fillRect(lx0 + 2, ly0 + 2, bar, LH - 4);
       g.translate(lx0, ly0); drawCells(g, cells, m ? t : 1e5); g.restore();
@@ -648,34 +654,34 @@ function lead(cx) {
   };
   let rows = null, line = null, tags = null;
   const build = () => {
-    Z = zone(); const ip = 9, avail = Z.w - 2 * ip - 12;
-    const hBase = clamp((Z.h - 2 * ip - 14) * .36, 24, 74);
-    const cw = Math.min(hBase / ASP, avail / ((N + 1.1) * (1 + GAPK)));
-    const gp = cw * GAPK, h = cw * ASP, rowH = h + 8, y0 = Z.y + ip + 2, x0 = Z.x + ip + 12;
-    const mk = (r, chars2) => chars2.map((c, i) => ({ch: c, x: x0 + (1.2 + i) * (cw + gp), y: y0 + r * (rowH + 4) + 4, w: cw, h}));
-    rows = [0, 1].map(r => ({rank: {ch: rank[r], x: x0, y: y0 + r * (rowH + 4) + 4, w: cw, h}, cells: mk(r, pad(r === 0 ? nm(old) : nm(now))), y: y0 + r * (rowH + 4), h: rowH}));
-    // the line with the gap, as wide as the zone allows
-    const gh = clamp(h * .62, 16, 34), gt = chars(gapTxt), gcw = Math.min(gh / ASP, avail / (gt.length * (1 + GAPK)));
-    line = gt.map((c, i) => ({ch: c, x: Z.x + ip + 12 + i * gcw * (1 + GAPK), y: y0 + 2 * (rowH + 4) + 6, w: gcw, h: gcw * ASP}));
-    // "En tête" tag at the right of the leader's row if there is room
-    const tt = chars('EN TÊTE'), tcw = Math.min(h * .5 / ASP, 20), tw = tt.length * tcw * (1 + GAPK), rowEnd = x0 + (N + 1.2) * (cw + gp);
-    tags = rowEnd + tw + 12 < Z.x + Z.w - ip ? tt.map((c, i) => ({ch: c, x: Z.x + Z.w - ip - tw + i * tcw * (1 + GAPK), y: y0 + 4 + (h - tcw * ASP * .8) / 2, w: tcw, h: tcw * ASP * .8})) : null;
-    // timing: names appear (old order), hold, then every letter of both rows turns into the other name, left to right
+    Z = zone(); const ip = 8, availW = Z.w - 2 * ip - 12, availH = Z.h - 2 * ip;
+    // the gap on one plate across the width, then two rows sharing the rest of the height; the cells as big as the longer name allows
+    const pl = plateText([gapTxt], {x: Z.x + ip, y: 0, w: Z.w - 2 * ip, h: availH * .26});
+    const rowH = (availH - pl.h - 8) / 2, h0 = Math.min(rowH - 10, 100);
+    const cw = Math.min(h0 / ASP, availW / ((N + 1.2) * (1 + GAPK))), gp = cw * GAPK, h = cw * ASP;
+    const y0 = Z.y + ip + 2, x0 = Z.x + ip + 12, ry = r => y0 + r * rowH + (rowH - h) / 2;
+    rows = [0, 1].map(r => ({rank: {ch: rank[r], x: x0, y: ry(r), w: cw, h}, cells: pad(r === 0 ? nm(old) : nm(now)).map((c, i) => ({ch: c, x: x0 + (1.2 + i) * (cw + gp), y: ry(r), w: cw, h})), y: y0 + r * rowH, h: rowH - 4}));
+    pl.cells[0].y = y0 + 2 * rowH + 6; line = pl.cells;
+    // "En tête" on the leader's row, only if it fits to the right of the longest name at a readable size
+    const rowEnd = x0 + (N + 1.2) * (cw + gp) + 10, free = Z.x + Z.w - ip - rowEnd, fsT = Math.min(h * .45, free / (measure('EN TÊTE') + .34));
+    tags = fsT >= 15 ? plateText(['EN TÊTE'], {x: Z.x + Z.w - ip - free, y: ry(0), w: free, h}, {cap: fsT}).cells : null;
+    if (tags) tags[0].x = Z.x + Z.w - ip - tags[0].w;
+    // timing: the old order is already in place (no turn); then every letter of both rows turns into the other name, left to right
     rows.forEach((r, ri) => {
       const from0 = pad(ri === 0 ? nm(old) : nm(now)), to0 = pad(ri === 0 ? nm(now) : nm(old)), cs = r.cells, stepMs = 48;
       cs.forEach((c, i) => {
         const to = to0[i], a = from0[i];
-        c.ch = a; c.t0 = i * 22 + ri * 40; c.step = 44; const mids = [LET[hash(i * 7 + ri * 13) % 26], LET[hash(i * 11 + 3 + ri) % 26]]; if (a === ' ') c.seq = [' ']; else c.seq = [' ', mids[0], a];
-        c.end = c.t0 + (c.seq.length - 1) * c.step; c.phase2 = {t0: S0 + i * Math.min(30, 330 / N) + ri * 30, step: stepMs, from: a, to, seq: [a, ...Array.from({length: 3}, (_, j) => LET[hash(i * 19 + j * 5 + ri * 3 + 1) % 26]), to]};
+        c.seq = [a]; c.t0 = 0; c.step = 44; c.end = 0;
+        c.phase2 = {t0: S0 + i * Math.min(30, 330 / N) + ri * 30, step: stepMs, from: a, to, seq: [a, ...Array.from({length: 3}, (_, j) => LET[hash(i * 19 + j * 5 + ri * 3 + 1) % 26]), to]};
         const p = c.phase2; if (p.seq[p.seq.length - 2] === to) p.seq[p.seq.length - 2] = LET[(LET.indexOf(to) + 5) % 26] ?? 'Q'; p.end = p.t0 + (p.seq.length - 1) * p.step;
       });
       r.swapEnd = Math.max(...cs.map(c => c.phase2.end));
-      r.rank.seq = [' ', '7', rank[ri]]; r.rank.t0 = ri * 40; r.rank.step = 44; r.rank.end = r.rank.t0 + 2 * 44;
+      r.rank.seq = [rank[ri]]; r.rank.t0 = 0; r.rank.step = 44; r.rank.end = 0;
     });
-    spin(line, S0 + 380, {step: 40, flips: () => 3, delay: k => k * 24, seed: 2});
-    if (tags) spin(tags, Math.max(rows[0].swapEnd, S0 + 300), {step: 40, flips: () => 3, delay: k => k * 30, seed: 6});
+    spinPlates(line, S0 + 380, {seed: 2});
+    if (tags) spinPlates(tags, Math.max(rows[0].swapEnd, S0 + 300), {seed: 6});
     if (m) {
-      const times = [...rows.flatMap(r => [r.rank, ...r.cells.filter(c => c.ch !== ' ')].map(c => c.end)), ...rows.flatMap(r => r.cells.map(c => c.phase2.end)), ...landings(line), ...(tags ? landings(tags) : [])].sort((a, b) => a - b).filter((x, i, arr) => !i || x - arr[i - 1] >= 40);
+      const times = [...rows.flatMap(r => r.cells.map(c => c.phase2.end)), ...landings(line), ...(tags ? landings(tags) : [])].sort((a, b) => a - b).filter((x, i, arr) => !i || x - arr[i - 1] >= 40);
       clacks(sd, times, .06); sd.tone({at: Math.max(rows[0].swapEnd, rows[1].swapEnd) - 40, f: 587, dur: 150, type: 'triangle', vol: .16}); sd.tone({at: Math.max(rows[0].swapEnd, rows[1].swapEnd) + 90, f: 880, dur: 190, type: 'triangle', vol: .16});
     } else sd.tone({at: 0, f: 587, dur: 150, type: 'triangle', vol: .14});
   };
@@ -703,7 +709,7 @@ function lead(cx) {
       });
     });
     drawCells(g, line, tt);
-    if (tags) { g.fillStyle = cx.pal(now).c; const x1 = tags[0].x - 7, x2 = tags[tags.length - 1].x + tags[tags.length - 1].w + 7; if (!m || t > rows[0].swapEnd) { g.beginPath(); rr(g, x1, tags[0].y - 5, x2 - x1, tags[0].h + 10, 4); g.fill(); } drawCells(g, tags, tt, {top: '#10151d', bot: '#0b0f15'}); }
+    if (tags && (!m || t > rows[0].swapEnd)) drawCells(g, tags, tt, {top: cx.pal(now).c, bot: darker(cx.pal(now).c, .25), ink: INK});
     g.restore();
   });
   if (!m) cx.anim(cv2.el, [{opacity: 0}, {opacity: 1, offset: .08}, {opacity: 1, offset: .9}, {opacity: 0}], {duration: 2300, fill: 'both'});
