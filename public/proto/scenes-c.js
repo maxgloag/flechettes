@@ -787,7 +787,8 @@ function zoneOf(cx) {
   let zone;
   if (land) { const bx = Cb.x + ru + 14; zone = Cb.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: Hh - 2 * M} : {x: M, y: M, w: Cb.x - ru - 14 - M, h: Hh - 2 * M}; }
   else { const up = P.y - 36 - M, down = Hh - M - (P.y + 36), low = P.y <= Cb.y + 8;   // opposite half of the board, unless it is much tighter
-    zone = (low ? up > down * 1.6 : up * 1.6 >= down) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down}; }
+    const pref = low ? down : up, other = low ? up : down, flip = pref < 170 && other > pref * 1.15 || other > pref * 1.6;   // a tight opposite half gives way
+    zone = (low ? flip : !flip) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down}; }
   return {W, H, Hh, land, M, P, Cb, ru, zone};
 }
 
