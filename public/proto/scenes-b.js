@@ -650,5 +650,266 @@ function lead(cx) {
   });
   cx.done(T.end + 40);
 }
-PACKS.b = {name: 'Film', s180, tense, win, lead};
+// ---------- coasters: double, triple, expr ----------
+// Bar mats seen from above, flat on the table. A double throws two of them, a triple three (round for the double, square for the triple); each strike is ONE mat that
+// slaps on the ones already there: 20, 40, 60. Paper face with a printed edge in the player's colour, the last one printed solid. The back is plain card with a small mug.
+// Light from the top left, hard shadows down and right, no blur, no gradient. Everything is drawn on one canvas, in screen px.
+const CARD = '#e6dcc0', CARD_S = '#c3b48a', PRINT = '#b5a470';
+const shapeP = (g, shape, w, h) => { g.beginPath(); if (shape === 'round') g.ellipse(0, 0, w / 2, h / 2, 0, 0, TAU); else g.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * (shape === 'rect' ? .085 : .17)); };
+// one flat colour: the mug of the back of the mat
+const mugPrint = (g, x, y, s, col) => {
+  g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = col; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'round';
+  g.lineWidth = 9; g.stroke(new Path2D('M35.5 -84C74 -92 76 -14 33 -19'));
+  g.lineWidth = 6; g.beginPath(); g.moveTo(-31, 0); g.lineTo(31, 0); g.lineTo(36, -100); g.lineTo(-36, -100); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(-25, -6); g.lineTo(25, -6); g.lineTo(28, -60); g.lineTo(-28, -60); g.closePath(); g.fill();
+  [[-23, -73, 11], [-8, -82, 12], [9, -84, 12.5], [24, -76, 10.5]].forEach(([bx, by, br]) => { g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); });
+  g.restore();
+};
+// o: x, y (centre), w, h, shape round|square|rect, rot, th (edge, px), sc (scale), sy (flip: 1 face up, 0 edge on), lift (0 on the table, 1 high: the shadow moves away),
+//    face paper|solid|back, pal, text + F (the number), content(g) (anything else, drawn in the mat's own frame), a
+const coaster = (g, o) => {
+  const {x, y, w, pal, shape = 'round', face = 'paper'} = o, h = o.h ?? w, th = Math.max(2, Math.round(o.th ?? w * .05)), sc = o.sc ?? 1, ky = Math.max(.001, Math.abs(o.sy ?? 1)), lift = o.lift ?? 0, rot = o.rot ?? 0;
+  const place = (dx, dy) => { g.translate(x + dx, y + dy); g.scale(sc, sc * ky); g.rotate(rot); };
+  g.save(); g.globalAlpha *= o.a ?? 1;
+  g.save(); place((th * .5 + 3 + 26 * lift) * sc, (th * .85 + 4 + 36 * lift) * sc); shapeP(g, shape, w, h); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill(); g.restore();
+  for (let j = th; j >= 1; j--) { g.save(); place(j * .5 * sc, j * .85 * sc); shapeP(g, shape, w, h); g.fillStyle = j === th ? CARD_S : CARD; g.fill(); g.restore(); }
+  g.save(); place(0, 0); shapeP(g, shape, w, h); g.fillStyle = face === 'solid' ? pal.c : face === 'back' ? CARD : PAPER; g.fill();
+  g.lineWidth = 1.2; g.strokeStyle = face === 'back' ? CARD_S : 'rgba(11,13,16,.2)'; g.stroke();
+  if (ky > .05) {
+    const ins = Math.max(5, Math.min(w, h) * .055);
+    shapeP(g, shape, w - 2 * ins, h - 2 * ins); g.lineWidth = Math.max(1.6, Math.min(w, h) * .018);
+    g.strokeStyle = face === 'paper' ? pal.c : face === 'solid' ? pal.i : CARD_S; g.globalAlpha *= face === 'solid' ? .5 : 1; g.stroke(); g.globalAlpha /= face === 'solid' ? .5 : 1;
+    if (face === 'back') mugPrint(g, -w * .02, Math.min(w, h) * .2, Math.min(w, h) * .0046, PRINT);
+    else { if (o.text != null) txt(g, o.text, 0, 0, o.F, {fill: face === 'solid' ? pal.i : INK}); o.content?.(g); }
+  }
+  g.restore(); g.restore();
+};
+// a strip of card (the line under a double or a triple): ink on card, a printed filet in the player's colour, a hard shadow
+const tagStrip = (g, o) => {
+  const {x, y, w, h, pal, line, sub, f, sc = 1, a = 1} = o, th = Math.max(3, Math.round(h * .12));
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(sc, sc);
+  const rr = (dx, dy, c) => { g.beginPath(); g.roundRect(-w / 2 + dx, -h / 2 + dy, w, h, Math.min(5, h * .12)); g.fillStyle = c; g.fill(); };
+  rr(th * .5 + 3, th * .85 + 4, 'rgba(0,0,0,.45)');
+  for (let j = th; j >= 1; j--) rr(j * .5, j * .85, j === th ? CARD_S : CARD);
+  rr(0, 0, CARD); g.strokeStyle = pal.c; g.lineWidth = Math.max(2, h * .06); g.beginPath(); g.roundRect(-w / 2 + h * .09, -h / 2 + h * .09, w - h * .18, h - h * .18, Math.min(4, h * .1)); g.stroke();
+  if (sub) { txt(g, line, 0, -h * .17, f, {fill: INK}); txt(g, sub, 0, h * .24, f * .5, {fill: INK, w: 700, a: .85}); } else txt(g, line, 0, 0, f, {fill: INK});
+  g.restore();
+};
+// The part of the screen the scenes may use (never "Raté", "Annuler", the scores nor the "volée" zone), the touched point P, the dart that sticks out of it
+const stageOf = cx => {
+  const W = cx.W, H = cx.H, Hh = Math.max(200, H - barH()), land = W > Hh * 1.15, M = 10, vis = cx.svg.getBoundingClientRect().width > 0;
+  const u = vis ? cx.unit : Math.min(W, Hh) * .8 / 430, c0 = vis ? cx.toScreen(0, 0) : {x: W / 2, y: Hh * .45}, bd = rectOf(cx.svg);
+  const miss = rectOf(document.getElementById('missBtn')), undo = rectOf(document.getElementById('undoBtn')), top = rectOf(document.querySelector('.last')) ?? rectOf(document.querySelector('.vol'));
+  let x0 = M, x1 = W - M, y0 = M, y1 = Hh - M;
+  if (land) { if (bd) x1 = Math.min(x1, bd.r + 8); if (miss) x1 = Math.min(x1, miss.x - 8); }
+  else { if (top) y0 = Math.max(y0, top.b + 4); const t = [miss, undo].filter(r => r && r.y > Hh * .3).map(r => r.y); if (t.length) y1 = Math.min(y1, ...t) - 6; }
+  const S = {x: x0, y: y0, w: x1 - x0, h: y1 - y0}, P = vis && cx.x != null ? cx.toScreen(cx.x, cx.y) : {x: S.x + S.w / 2, y: S.y + S.h / 2};
+  const real = vis && cx.darts.some(d => Math.abs(d.x - cx.x) < .5 && Math.abs(d.y - cx.y) < .5);
+  const others = vis ? cx.darts.filter(d => Math.abs(d.x - cx.x) >= .5 || Math.abs(d.y - cx.y) >= .5).map(d => cx.toScreen(d.x, d.y)) : [];
+  const padR = Math.max(12, 12 * u + 6), DB = real ? {x0: P.x - 8, x1: P.x + 52 * u + 4, y0: P.y - 66 * u - 4, y1: P.y + 8} : {x0: P.x - 10, x1: P.x + 10, y0: P.y - 10, y1: P.y + 10};
+  return {W, H, Hh, land, M, vis, u, c0, S, P, real, others, padR, DB};
+};
+// the four free zones around the touched point: below, above, left, right of it (the dart that sticks out is left alone)
+const zonesOf = E => {
+  const {S, P, padR, DB} = E, b = S.y + S.h, r = S.x + S.w;
+  if (!E.vis) return [S];
+  return [{x: S.x, y: P.y + padR, w: S.w, h: b - P.y - padR}, {x: S.x, y: S.y, w: S.w, h: DB.y0 - S.y - 2}, {x: S.x, y: S.y, w: P.x - padR - S.x, h: S.h}, {x: DB.x1 + 2, y: S.y, w: r - DB.x1 - 2, h: S.h}].filter(z => z.w > 40 && z.h > 40);
+};
+const rectCircle = (r, c, rad) => { const dx = Math.max(r.x0 - c.x, 0, c.x - r.x1), dy = Math.max(r.y0 - c.y, 0, c.y - r.y1); return dx * dx + dy * dy < rad * rad; };
+const rectRect = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+// box of a set of mats [dx, dy, deg] (in units of the mat's width), edge and shadow included
+const unitBox = (offs, shape, th = .06) => {
+  let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+  offs.forEach(([dx, dy, deg]) => { const a = Math.abs(deg) * RAD, he = shape === 'round' ? .5 : .5 * (Math.cos(a) + Math.sin(a)) * .985; l = Math.min(l, dx - he); r = Math.max(r, dx + he + th); t = Math.min(t, dy - he); b = Math.max(b, dy + he + th); });
+  return {l, t, r, b};
+};
+// where the mats lie when they land (a crooked pile), and, from force 3 on, where the fan ends up [dx, dy, deg] relative to the last mat
+const STK = {2: [[-.09, -.05, -8], [0, 0, 3.5]], 3: [[-.1, -.06, -8], [.07, .06, 6], [0, 0, -3.5]]};
+const FAN = {3: {2: [[-.27, -.03, -15], [0, 0, 3]], 3: [[-.26, 0, -15], [.26, .04, 13], [0, 0, 3]]}, 4: {2: [[-.34, -.05, -18], [0, 0, 3]], 3: [[-.31, 0, -17], [.31, .05, 15], [0, 0, -3]]}};
+const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;
+const MG = document.createElement('canvas').getContext('2d');
+const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return MG.measureText(s).width; };
+const NW = [0, 60, 120, 190, 240];   // width of the total at each force (px, 390 wide): the mat takes what it needs
+
+function hit(cx) {
+  const L = cx.force.level, tot = cx.total.map(String), n = tot.length, m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), shape = cx.m === 3 ? 'square' : 'round', V = L <= 2 && cx.variant === 1 ? 1 : 0;
+  const E = stageOf(cx), {S, P, W, Hh, land, u, c0, others, padR, DB} = E, line = cx.line ? String(cx.line) : '';
+  const tm = [0, V ? {A: 110, gap: 80, ft: 200, ex: 130} : {A: 70, gap: 95, ft: 95, ex: 135}, V ? {A: 110, gap: 150, ft: 230, ex: 160} : {A: 90, gap: 150, ft: 150, ex: 160}, {A: 100, gap: 210, ft: 140, ex: 170}, {A: 120, gap: 280, ft: 130, ex: 170}][L];
+  const ts = cx.strike(n, L, {at: tm.A, gap: tm.gap}), widest = Math.max(...tot.map(s => twm(s, 100))) / 100, rho = shape === 'round' ? .79 : .86, capH = shape === 'round' ? .6 : .64;
+  const kW = clamp(Math.min(S.w, 372) / 372, .8, 1), fontOf = D => Math.min(rho * D / widest, capH * D / CAP);
+  const tagF = D => L >= 3 ? clamp(D * .15, 20, 36) : L === 2 ? 18 : 14;
+  // the strip of card with the line (and, from force 3, the gloss): size
+  const tagSize = (D, withSub) => {
+    if (!line) return null; let f = tagF(D), w = twm(line, f) + f * 1.3; const maxW = Math.max(60, S.w - 8);
+    if (w > maxW) { f *= maxW / w; w = maxW; }
+    return {f, w, h: f * (withSub ? 2.05 : 1.5), sub: withSub};
+  };
+  const sub = L >= 3 && cx.sub ? String(cx.sub) : '';
+  let D = NW[L] * kW / rho, C, offs = STK[n], fin, tagR = null, withSub = false;
+  const sideIn = land ? -1 : P.x < c0.x ? -1 : 1;
+  if (L >= 3) {
+    // force 3 and 4: in the free zone opposite to the touched segment, as big as it goes (force 4 is always the bigger of the two, at the same place)
+    const tagBelow = (Dm, ws) => { const t = tagSize(Dm, ws); return t ? t.h * .4 : 0; };
+    const capOf = (z, fan, Dm0, ws) => { const bx = unitBox(fan, shape); let Dm = Dm0; for (let i = 0; i < 4; i++) Dm = Math.min(Dm0, z.w / (bx.r - bx.l), (z.h - tagBelow(Dm, ws)) / (bx.b - bx.t)); return {D: Dm, bx}; };
+    const D4t = NW[4] * kW / rho, D3t = NW[3] * kW / rho, ws = !!sub;
+    let best = null; zonesOf(E).forEach(z => { const c = capOf(z, FAN[4][n], D4t, ws); if (!best || c.D > best.c.D + 1) best = {z, c}; });
+    if (!best) best = {z: S, c: capOf(S, FAN[4][n], D4t, ws)};
+    let D4 = best.c.D, D3 = Math.min(D3t, capOf(best.z, FAN[3][n], D3t, ws).D, D4 / 1.22);
+    if (ws && D4 < D4t * .8) withSub = false; else withSub = ws;
+    D = L === 4 ? D4 : D3; offs = FAN[L][n];
+    const bx = unitBox(offs, shape), tb = tagBelow(D, withSub), z = best.z, bw = D * (bx.r - bx.l), bh = D * (bx.b - bx.t) + tb;
+    // the best spot of the zone: the fewest darts under the mats
+    const x0 = z.x + (z.w - bw) / 2 - D * bx.l, y0 = z.y + (z.h - bh) / 2 - D * bx.t, sx = Math.max(0, (z.w - bw) / 2), sy = Math.max(0, (z.h - bh) / 2);
+    let bc = null;
+    for (const fx of [0, -1, 1, -.5, .5]) for (const fy of [0, -1, 1, -.5, .5]) {
+      const c = {x: x0 + fx * sx, y: y0 + fy * sy}, cover = others.filter(o => offs.some(([dx, dy]) => Math.hypot(o.x - (c.x + dx * D), o.y - (c.y + dy * D)) < D * .52 + 8)).length;
+      const cost = cover * 100 + Math.abs(fx) + Math.abs(fy); if (!bc || cost < bc.cost) bc = {c, cost};
+    }
+    C = bc.c;
+  } else {
+    // force 1 and 2: a small pile near the touched segment, on the side of the board centre, clear of the dart, the segment and the rest of the volée
+    const bx = unitBox(STK[n], shape), tg = tagSize(D, false), extraB = tg ? tg.h + 6 : 0, tw0 = tg ? tg.w : 0;
+    const boxAt = (c, above) => ({x0: Math.min(c.x + D * bx.l, c.x - tw0 / 2), x1: Math.max(c.x + D * bx.r, c.x + tw0 / 2), y0: c.y + D * bx.t - (above ? extraB : 0), y1: c.y + D * bx.b + (above ? 0 : extraB)});
+    const a0 = Math.atan2(c0.y - P.y, c0.x - P.x); let best = null;
+    if (!E.vis) best = {c: {x: S.x + S.w / 2, y: S.y + S.h / 2}, above: false};
+    else for (const dev of [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]) for (let d = 0; d < 340; d += 5) {
+      const c = {x: P.x + Math.cos(a0 + dev) * d, y: P.y + Math.sin(a0 + dev) * d};
+      for (const above of [false, true]) {
+        const b = boxAt(c, above); if (b.x0 < S.x || b.x1 > S.x + S.w || b.y0 < S.y || b.y1 > S.y + S.h) continue;
+        if (rectCircle(b, P, padR) || rectRect(b, {x0: DB.x0 - 3, x1: DB.x1 + 3, y0: DB.y0 - 3, y1: DB.y1 + 3})) continue;
+        const cover = others.filter(o => o.x > b.x0 - 8 && o.x < b.x1 + 8 && o.y > b.y0 - 8 && o.y < b.y1 + 8).length;
+        const rim = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].filter(([px, py]) => Math.hypot(px - c0.x, py - c0.y) > 184 * u).length;
+        const cost = d + 70 * Math.abs(dev) + cover * 400 + rim * 14 + (above ? 25 : 0);
+        if (!best || cost < best.cost) best = {c, above, cost};
+      }
+    }
+    C = best?.c ?? {x: clamp(P.x + (c0.x - P.x) * .5, S.x + D, S.x + S.w - D), y: clamp(P.y + (c0.y - P.y) * .5, S.y + D, S.y + S.h - D)};
+    tagR = best?.above ? 'above' : 'below';
+  }
+  const F = fontOf(D), th = clamp(Math.round(D * .05), 3, 14);
+  const land_ = STK[n].map(([dx, dy, deg]) => ({x: C.x + dx * D, y: C.y + dy * D, r: deg * RAD})), fin_ = offs.map(([dx, dy, deg]) => ({x: C.x + dx * D, y: C.y + dy * D, r: deg * RAD}));
+  // the strip with the line
+  const tg = tagSize(D, withSub && !!sub); let TG = null;
+  if (tg) {
+    const lastC = fin_[n - 1];
+    if (L >= 3) TG = {...tg, x: lastC.x, y: lastC.y + D / 2 - tg.h * .62 + tg.h / 2};
+    else { const bx = unitBox(STK[n], shape); TG = {...tg, x: C.x, y: tagR === 'above' ? C.y + D * bx.t - 6 - tg.h / 2 : C.y + D * bx.b + 6 + tg.h / 2}; }
+    TG.x = clamp(TG.x, S.x + TG.w / 2, S.x + S.w - TG.w / 2);
+  }
+  // group box, to throw it away at the end
+  const gb = (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; fin_.concat(land_).forEach(p => { x0 = Math.min(x0, p.x - D * .62); x1 = Math.max(x1, p.x + D * .62); y0 = Math.min(y0, p.y - D * .62); y1 = Math.max(y1, p.y + D * .62); }); if (TG) { x0 = Math.min(x0, TG.x - TG.w / 2); x1 = Math.max(x1, TG.x + TG.w / 2); y1 = Math.max(y1, TG.y + TG.h); } return {x0, y0, x1, y1}; })();
+  const exDir = V ? (land ? [-1, 0] : [sideIn, 0]) : L <= 2 ? (land ? [0, 1] : [-sideIn, 0]) : (land ? [-1, 0] : [-sideIn, 0]);
+  const exitVec = exDir[0] ? {x: exDir[0] > 0 ? W - gb.x0 + 24 : -(gb.x1 + 24), y: 0} : {x: 0, y: S.y + S.h + 40 + D - gb.y0};
+  // ----- the strikes. Each mat arrives, stops dead on the strike, and from force 3 the mats already there are pushed (3) or jump (4) into the fan
+  const flightOf = k => k ? Math.min(tm.ft, 600) : ts[0], REB = [0, .03, .04, .05, .075][L];
+  const phi = (k, t) => { if (L < 3 || k >= n - 1) return 0; let s = 0; for (let j = k + 1; j < n; j++) { const p = prog(t, ts[j], ts[j] + (L === 3 ? 140 : 240)); s += (L === 3 ? eB(p, 1.7) : eIO(p)) / (n - 1 - k); } return s; };
+  const hopZ = (k, t) => { let z = 0; if (L === 4) for (let j = k + 1; j < n; j++) z += Math.sin(Math.PI * prog(t, ts[j], ts[j] + 240)); return z; };
+  const edgeDist = sd => sd > 0 ? W - land_[0].x + D : land_[0].x + D;
+  const stateOf = (k, t) => {
+    const last = k === n - 1, a = land_[k], b = fin_[k], ph = phi(k, t), st = ts[k] - flightOf(k), fa = last ? 'solid' : 'paper';
+    if (t < st) return null;
+    let x = lerp(a.x, b.x, ph), y = lerp(a.y, b.y, ph), r = lerp(a.r, b.r, ph), sc = 1, sy = 1, lift = 0, face = fa;
+    if (t < ts[k]) {
+      const p = prog(t, st, ts[k]);
+      if (L <= 2 && !V) { const e = p ** .82, dist = L === 1 ? Math.max(D * 2.4, 130) : edgeDist(sideIn); x = a.x + sideIn * dist * (1 - e); r = a.r + sideIn * (L === 1 ? .5 : .7) * (1 - e); lift = .15 * (1 - p); }
+      else if (L <= 2) {
+        const H = D * (L === 1 ? .9 : .6), th2 = Math.PI * p; x = lerp(a.x - sideIn * D * .55, a.x, p); y = lerp(a.y + D * .8, a.y, p) - H * Math.sin(th2); r = a.r - sideIn * 1.1 * (1 - p);
+        sc = 1 + .4 * Math.sin(th2); lift = Math.sin(th2); sy = Math.cos(th2); face = th2 < Math.PI / 2 ? 'back' : fa;
+      }
+      else if (L === 3) { const sd = k % 2 ? -sideIn : sideIn, e = p ** .8; x = a.x + sd * edgeDist(sd) * (1 - e); y = a.y + (k % 2 ? .12 : -.12) * D * (1 - e); r = a.r + sd * .8 * (1 - e); lift = .3 * (1 - p) ** 1.4; }
+      else { const s = 1 - p * p; sc = 1 + 1.45 * s; lift = 1.3 * s; r = a.r + (k % 2 ? -1 : 1) * .35 * s; }
+    } else {
+      const tau = t - ts[k]; sc = 1 + REB * Math.exp(-tau / 38);
+      for (let j = k + 1; j < n; j++) { const tj = t - ts[j]; if (tj > 0 && L <= 3) sc *= 1 - .03 * Math.exp(-tj / 45); }
+      const z = hopZ(k, t); lift += z; sc += .15 * z; if (z > 0) r += (k % 2 ? -1 : 1) * .06 * z;
+    }
+    return {x, y, r, sc, sy, lift, face};
+  };
+  const sd = cx.snd; sd.noise({at: len - tm.ex, dur: tm.ex, f: 700, to: 2600, q: .9, vol: .04 + .02 * L});
+  if (L === 4) ts.forEach(t => sd.noise({at: t - 50, dur: 50, f: 500, to: 1400, q: .8, vol: .06}));
+  cx.say(`${cx.m === 3 ? 'Triple' : cx.m === 2 ? 'Double' : ''} ${cx.n === 25 ? 'bull' : cx.n}`);
+  cx.canvas((g, t) => {
+    if (!m) {   // reduced motion: the last mat with the total, a short fade, the same line
+      const a = Math.min(prog(t, 0, 120), 1 - prog(t, len - 120, len - 10)), f = fin_[n - 1];
+      coaster(g, {x: f.x, y: f.y, w: D, th, shape, rot: f.r, face: 'solid', pal, text: tot[n - 1], F, a});
+      if (TG) tagStrip(g, {...TG, pal, line, sub: TG.sub ? sub : '', a});
+      return;
+    }
+    const e = prog(t, len - tm.ex, len - 6) ** 2.2; g.save(); g.translate(exitVec.x * e, exitVec.y * e);
+    for (let k = 0; k < n; k++) { const s = stateOf(k, t); if (s) coaster(g, {x: s.x, y: s.y, w: D, th, shape, rot: s.r, sc: s.sc, sy: s.sy, lift: s.lift, face: s.face, pal, text: s.face === 'back' ? null : tot[k], F}); }
+    if (TG && t >= ts[n - 1] + 10) { const p = prog(t, ts[n - 1] + 10, ts[n - 1] + 100); tagStrip(g, {...TG, pal, line, sub: TG.sub ? sub : '', sc: L >= 2 ? lerp(1.22, 1, eOut5(p)) : 1}); }
+    g.restore();
+  });
+  cx.done(len);
+}
+
+// ---------- expr: one big mat ----------
+// The mat falls from the camera back up (card, mug), turns over in the air and slaps down face up: the name very big, the gloss under it, all on the same mat.
+// Complete at 440 ms, held to the last 165 ms, then pushed off to the side in one go. Two winks drawn in one colour, only where they are kind: "Bed and breakfast" (a bed that sleeps) and "Bag of nails".
+const splitWords = s => { const w = s.split(' '); if (w.length < 2) return [s]; let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), k = Math.max(a.length, b.length); if (!best || k < best.k) best = {k, l: [a, b]}; } return best.l; };
+// the wink, in a box of s px high, centred on (x, y); w = its width
+const WINK = {bnb: 1.5, nails: .9};
+const wink = (g, id, x, y, s, col, bg) => {
+  g.save(); g.translate(x, y); g.scale(s / 40, s / 40); g.translate(-(WINK[id] * 40) / 2, -20); g.fillStyle = col; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'round';
+  const rr = (a, b, w, h, r) => { g.beginPath(); g.roundRect(a, b, w, h, r); };
+  if (id === 'bnb') {
+    rr(0, 4, 6, 32, 2); g.fill(); rr(54, 16, 6, 20, 2); g.fill(); rr(6, 22, 48, 9, 3); g.fill(); g.fillRect(0, 34, 6, 5); g.fillRect(54, 34, 6, 5);
+    rr(10, 12, 17, 9, 4.5); g.fill(); g.lineWidth = 2.6; rr(29, 15, 25, 6, 3); g.stroke();
+    [[40, 8, 8], [49, 0, 11]].forEach(([zx, zy, zs]) => { g.lineWidth = 2.4; g.beginPath(); g.moveTo(zx, zy); g.lineTo(zx + zs * .6, zy); g.lineTo(zx, zy + zs * .6); g.lineTo(zx + zs * .6, zy + zs * .6); g.stroke(); });
+  } else {
+    g.beginPath(); g.moveTo(5, 39); g.bezierCurveTo(-3, 28, 2, 17, 13, 14); g.lineTo(11, 8); g.lineTo(25, 8); g.lineTo(23, 14); g.bezierCurveTo(34, 17, 39, 28, 31, 39); g.closePath(); g.fill();
+    g.lineWidth = 2; [13, 18, 23].forEach((nx, i) => { g.beginPath(); g.moveTo(nx, 11); g.lineTo(nx + (i - 1) * 1.5, -3); g.stroke(); g.fillRect(nx + (i - 1) * 1.5 - 2.6, -4.6, 5.2, 2.6); });
+    g.strokeStyle = bg; g.lineWidth = 2.2; g.beginPath(); g.moveTo(11, 16.5); g.lineTo(25, 16.5); g.stroke();
+  }
+  g.restore();
+};
+function expr(cx) {
+  const {name, sub, id} = cx.expr, L = clamp(Math.round(cx.expr.level) || 1, 1, 4), len = Kit.DUR.expr, m = !cx.rm, pal = cx.pal(cx.who);
+  const E = stageOf(cx), {S, W, land} = E, up = String(name).toUpperCase(), gl = String(sub || ''), wantW = land ? S.w - 4 : W * .88, doodle = WINK[id] ? id : null;
+  // the free zone opposite to the last dart, as wide as the mat wants
+  let Z = null; zonesOf(E).forEach(z => { const k = Math.min(z.w / wantW, 1) * Math.min(z.h / 210, 1); if (!Z || k > Z.k + .01) Z = {z, k}; }); const z = Z?.z ?? S;
+  const Wc = Math.min(wantW, z.w), th = clamp(Math.round(Wc * .028), 4, 11), Hmax = z.h - th - 12;
+  const lay = Wc => {
+    const pad = Wc * .06, inner = Wc - 2 * pad; let best = null;
+    [[up], ...(up.includes(' ') ? [splitWords(up)] : [])].forEach(ls => {
+      const wmax = Math.max(...ls.map(s => twm(s, 100))) / 100; let F = Math.min(inner / wmax, Wc * .3), res = null;
+      for (let i = 0; i < 4; i++) {
+        const gw = twm(gl, 100, 700) / 100 + (doodle ? WINK[doodle] * 1.25 + .5 : 0);
+        let Fg = Math.min(F * .4, inner / gw), gls = [gl];
+        if (Fg < 17 && gl.includes(' ')) { gls = splitWords(gl); Fg = Math.min(F * .4, inner / (Math.max(...gls.map(s => twm(s, 100, 700))) / 100 + (doodle ? WINK[doodle] * 1.25 + .5 : 0))); }
+        const nameH = ls.length * F * CAP + (ls.length - 1) * F * .2, glH = gl ? F * .22 + gls.length * Fg * 1.22 : 0, H = Math.max(Wc * .36, 2 * pad + nameH + glH);
+        res = {ls, F, Fg, gls, nameH, glH, H, pad}; if (H <= Hmax) break; F *= Math.max(.5, (Hmax - 2 * pad - glH) / nameH) * .98;
+      }
+      if (!best || res.F > best.F * (res.ls.length > 1 ? 1.2 : 1)) best = res;
+    });
+    return best;
+  };
+  const Y = lay(Wc), Hc = Math.min(Y.H, Hmax), D = {x: z.x + z.w / 2, y: z.y + z.h / 2 - th * .25}, fr = -.025;
+  const T = 440, ex = 165, tC = len - ex, sideIn = land ? -1 : (E.P.x < E.c0.x ? -1 : 1), AMP = .03 + .012 * L;
+  const dirX = land ? -1 : -sideIn, exitVec = {x: dirX < 0 ? -(D.x + Wc / 2 + 30) : W - (D.x - Wc / 2) + 30, y: 0};
+  const ts = cx.strike(2, L, {at: 330, gap: 110}); cx.snd.noise({at: tC, dur: ex, f: 700, to: 2600, q: .9, vol: .06});
+  const content = g => {
+    const {ls, F, Fg, gls, nameH, glH, pad} = Y, top = -(nameH + glH) / 2; let yy = top;
+    ls.forEach((s, i) => { txt(g, s, 0, yy + F * CAP / 2, F, {fill: pal.i}); yy += F * CAP + F * .2; });
+    if (gl) {
+      yy += F * .02; gls.forEach((s, i) => {
+        const cy = yy + Fg * .61, tw0 = twm(s, Fg, 700), iw = doodle && i === 0 ? WINK[doodle] * Fg * 1.25 : 0, gap = iw ? Fg * .5 : 0, x0 = -(tw0 + iw + gap) / 2;
+        if (iw) wink(g, doodle, x0 + iw / 2, cy, Fg * 1.25, pal.i, pal.c);
+        txt(g, s, x0 + iw + gap + tw0 / 2, cy, Fg, {fill: pal.i, w: 700, a: .95}); yy += Fg * 1.22;
+      });
+    }
+  };
+  cx.canvas((g, t) => {
+    const base = {x: D.x, y: D.y, w: Wc, h: Hc, shape: 'rect', th, pal, content};
+    if (!m) { coaster(g, {...base, rot: fr, face: 'solid', a: Math.min(prog(t, 0, 130), 1 - prog(t, len - 130, len - 10))}); return; }
+    const p = prog(t, 0, T), th2 = Math.PI * eIO(prog(t, 70, 400)), q = p * p, e = prog(t, tC, len - 6) ** 2.2;
+    g.save(); g.translate(exitVec.x * e, 0);
+    const tau = t - T;
+    coaster(g, {...base, rot: fr + (1 - p) * (.16 * -sideIn), sc: t < T ? 1 + 1.0 * (1 - q) : 1 + AMP * Math.exp(-tau / 42), sy: Math.cos(th2), lift: t < T ? 1.2 * (1 - q) : 0, face: th2 < Math.PI / 2 ? 'back' : 'solid'});
+    g.restore();
+  });
+  cx.done(len);
+}
+
+PACKS.b = {name: 'Film', s180, tense, win, lead, double: hit, triple: hit, expr};
 })();
