@@ -300,6 +300,8 @@ const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return M
 const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;   // ease out with an overshoot o (1.4 = the eBack above)
 const eInP = (p, k = 2.4) => p ** k;
 // The piece of a segment (m 1..3, n 1..20 or 25): path in board units, centre C, orientation psi0 (0 = outer edge up), chord and height, outer edge
+// A full disc of radius r as a path (the bull)
+const DISC = r => `M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0Z`;
 const segPiece = (m, n, rr = R.dIn) => {
   if (n === 25) {
     const r = m === 2 ? R.bull : R.obull;
