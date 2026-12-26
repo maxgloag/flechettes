@@ -818,23 +818,29 @@ function hit(cx) {
     }
     C = bc.c;
   } else {
-    // force 1 and 2: a small pile near the touched segment, on the side of the board centre, clear of the dart, the segment and the rest of the volée
-    const bx = unitBox(STK[n], shape), tg = tagSize(D, false), extraB = tg ? tg.h + 6 : 0, tw0 = tg ? tg.w : 0;
-    const boxAt = (c, above) => ({x0: Math.min(c.x + D * bx.l, c.x - tw0 / 2), x1: Math.max(c.x + D * bx.r, c.x + tw0 / 2), y0: c.y + D * bx.t - (above ? extraB : 0), y1: c.y + D * bx.b + (above ? 0 : extraB)});
-    const a0 = Math.atan2(c0.y - P.y, c0.x - P.x); let best = null;
-    if (!E.vis) best = {c: {x: S.x + S.w / 2, y: S.y + S.h / 2}, above: false};
-    else for (const dev of [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]) for (let d = 0; d < 340; d += 5) {
-      const c = {x: P.x + Math.cos(a0 + dev) * d, y: P.y + Math.sin(a0 + dev) * d};
-      for (const above of [false, true]) {
-        const b = boxAt(c, above); if (b.x0 < S.x || b.x1 > S.x + S.w || b.y0 < S.y || b.y1 > S.y + S.h) continue;
-        if (rectCircle(b, P, padR) || rectRect(b, {x0: DB.x0 - 3, x1: DB.x1 + 3, y0: DB.y0 - 3, y1: DB.y1 + 3})) continue;
-        const cover = others.filter(o => o.x > b.x0 - 8 && o.x < b.x1 + 8 && o.y > b.y0 - 8 && o.y < b.y1 + 8).length;
-        const rim = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].filter(([px, py]) => Math.hypot(px - c0.x, py - c0.y) > 184 * u).length;
-        const cost = d + 70 * Math.abs(dev) + cover * 400 + rim * 14 + (above ? 25 : 0);
-        if (!best || cost < best.cost) best = {c, above, cost};
+    // force 1 and 2: a small pile near the touched segment, on the side of the board centre, clear of the dart, the segment and the rest of the volée.
+    // If the free room is too small (a small landscape board, the bull), the pile shrinks a little until it fits.
+    const bx = unitBox(STK[n], shape), a0 = Math.atan2(c0.y - P.y, c0.x - P.x), D0 = D; let best = null;
+    for (const kk of [1, .9, .8, .7, .6]) {
+      D = D0 * kk; const tg = tagSize(D, false), extraB = tg ? tg.h + 6 : 0, tw0 = tg ? tg.w : 0;
+      const boxAt = (c, above) => ({x0: Math.min(c.x + D * bx.l, c.x - tw0 / 2), x1: Math.max(c.x + D * bx.r, c.x + tw0 / 2), y0: c.y + D * bx.t - (above ? extraB : 0), y1: c.y + D * bx.b + (above ? 0 : extraB)});
+      if (!E.vis) { best = {c: {x: S.x + S.w / 2, y: S.y + S.h / 2}, above: false}; break; }
+      for (const dev of [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]) for (let d = 0; d < 340; d += 5) {
+        const c = {x: P.x + Math.cos(a0 + dev) * d, y: P.y + Math.sin(a0 + dev) * d};
+        for (const above of [false, true]) {
+          const b = boxAt(c, above); if (b.x0 < S.x || b.x1 > S.x + S.w || b.y0 < S.y || b.y1 > S.y + S.h) continue;
+          if (rectCircle(b, P, padR) || rectRect(b, {x0: DB.x0 - 3, x1: DB.x1 + 3, y0: DB.y0 - 3, y1: DB.y1 + 3})) continue;
+          const cover = others.filter(o => o.x > b.x0 - 8 && o.x < b.x1 + 8 && o.y > b.y0 - 8 && o.y < b.y1 + 8).length;
+          const rim = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].filter(([px, py]) => Math.hypot(px - c0.x, py - c0.y) > 184 * u).length;
+          if (L === 1 && rim) continue;   // force 1 never touches a number of the board
+          const cost = d + 70 * Math.abs(dev) + cover * 400 + rim * 30 + (above ? 25 : 0);
+          if (!best || cost < best.cost) best = {c, above, cost};
+        }
       }
+      if (best) break;
     }
-    C = best?.c ?? {x: clamp(P.x + (c0.x - P.x) * .5, S.x + D, S.x + S.w - D), y: clamp(P.y + (c0.y - P.y) * .5, S.y + D, S.y + S.h - D)};
+    if (!best) { D = D0 * .6; best = {c: {x: clamp(P.x + (c0.x - P.x) * .5, S.x + D, S.x + S.w - D), y: clamp(P.y + (c0.y - P.y) * .5, S.y + D, S.y + S.h - D)}, above: false}; }
+    C = best.c;
     tagR = best?.above ? 'above' : 'below';
   }
   const F = fontOf(D), th = clamp(Math.round(D * .05), 3, 14);
