@@ -465,7 +465,7 @@ function win(cx) {
   const gap = Hh * .03, colX = land ? W * .755 : W / 2, colW = land ? W * .45 : W * .92;
   const callS = fitM(call, colW * .8, Hh * (land ? .08 : .05)), subS = fitI(GL, colW, Hh * (land ? .11 : .075)), lineS = line ? fitM(line, colW, Hh * (land ? .075 : .05)) : 0;
   let pl, nameS, nameY = 0, callY, subY, lineY, bandH = 0, tip, halfRect = null, dsE = u * 1.4;
-  const topTip = () => { const xt = -.3 * G.chord; return {xt, yt: G.ytop(xt) + 1.8}; };
+  const topTip = () => { const xt = (FL === 2 && !G.disc ? -.42 : -.3) * G.chord; return {xt, yt: G.ytop(xt) + 1.8}; };
   if (FL === 1) {
     pl = mk(land ? Math.min(W * .44, Hh * 1.3) : W * .8, Hh * (land ? .5 : .27)); nameS = fitM(name, pl.w * .86, pl.h * .56 / CAP); bandH = subS * (CAP + .5);
     const rise = Math.max(0, 61 * dsE - 1.8 * pl.sy);
@@ -489,7 +489,7 @@ function win(cx) {
     dsE = Math.min(dsE, 3.6);
     if (tip.sx != null) { tip.xt = (tip.sx - pl.cx) / pl.sx; tip.yt = (tip.sy - pl.cy) / pl.sy; }
   }
-  const segLabel = G.disc ? 'BULL' : (['', '', 'D', 'T'][fin.m] ?? '') + fin.n, labS = FL === 2 ? Math.min(fitI(segLabel, pl.w * .8, 999), pl.h * .84 / CAP) : 0;
+  const segLabel = G.disc ? 'BULL' : (['', '', 'D', 'T'][fin.m] ?? '') + fin.n, labS = FL === 2 ? Math.min(fitI(segLabel, pl.w * .62, 999), pl.h * .62 / CAP) : 0;
   const cs = Math.cos(G.psi0), sn = Math.sin(G.psi0), endB = {x: G.C.x + tip.xt * cs - tip.yt * sn, y: G.C.y + tip.xt * sn + tip.yt * cs}, Pend = {x: pl.cx, y: pl.cy};
   // --- timeline
   const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + T.hold, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
@@ -779,7 +779,7 @@ function hit(cx) {
       const last = Math.max(-1, ...ts.map((x, k) => t >= x ? k : -1));
       const pk = m ? eOut(prog(t, 0, ts[0] - .45 * K.H)) * (1 - eIO(prog(t, ts[0] - .45 * K.H, ts[0] - .2 * K.H))) : 0;
       const face = (last >= flipK && s.ret < .4) ? pal.c : G.fill;
-      const sxk = s.w / G.chord, syk = s.h / G.hu, px = s.x + sh.x * (1 - hop(t, 0)), py = s.y + sh.y * (1 - hop(t, 0)), th = vr && m ? TAU * eIO(prog(t, ts[0] - .3 * K.H, ts[n - 1] + .7 * K.H)) : 0;   // one full tumble over all the strikes
+      const sxk = s.w / G.chord, syk = s.h / G.hu, px = s.x + sh.x * (1 - hop(t, 0)), py = s.y + sh.y * (1 - hop(t, 0)), th = vr && m ? TAU * ts.slice(1).reduce((a, tk, k) => a + eIO(prog(t, tk - .85 * (tk - ts[k]), tk + 15)), 0) : 0;   // one full tumble before each next strike: it always lands face up
       const map = drawSeg(g, G, {x: px, y: py, psi: s.psi, sx: sxk, sy: syk, depth: s.d, col: face, press: pk, a: fade, flip: vr ? th : undefined});
       const cp = Math.cos(s.psi), sp_ = Math.sin(s.psi), at = (ox, oy) => ({x: px + ox * cp - oy * sp_, y: py + ox * sp_ + oy * cp});
       const ed = lane && L >= 3 ? eB(hop(t, 0), K.ov) * (1 - s.ret) : s.e, dd = lerp(u, dsE, ed), ln = lane && L >= 3 ? laneOf(s.w, s.h, dd) : null;
@@ -793,7 +793,8 @@ function hit(cx) {
         let Fk = F * s.w / Wp, c = {x: px, y: py + Fk * .02};
         if (ln) { Fk = Math.max(0, Math.min(Fk, (ln.xr - ln.dr) / rr)); const nw = Fk * rr; c = at(Math.min(ln.xr - nw / 2, Math.max(0, ln.dr + nw / 2)), 0); c.y += Fk * .02; }
         const p = t - ts[last], sc = m ? lerp(1.3, 1, eOut5(prog(p, 0, 130))) : 1, a = fade * (1 - prog(s.ret, .2, .5));
-        if (Fk > 6) txt(g, String(tot[last]), c.x, c.y, Fk, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a});
+        const cf = Math.cos(th);   // the number is painted on the face: it tumbles with the piece
+        if (Fk > 6 && cf > .04) { g.save(); g.translate(0, py); g.scale(1, cf); g.translate(0, -py); txt(g, String(tot[last]), c.x, c.y, Fk, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a}); g.restore(); }
       }
       // the one line of text, glued under the plate
       if (line && last >= 0 && s.ret < .3) {
