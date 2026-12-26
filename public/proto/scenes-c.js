@@ -523,7 +523,7 @@ function win(cx) {
     const e1 = armName(nm, tm.nm, {seed: 5}), e2 = spinPlates(cl.cells, Math.max(tm.nm + 250, e1 - 120), {seed: 3}), e3 = spinPlates(sb.cells, e2 - 60, {seed: 8});
     if (ln) spinPlates(ln.cells, e3 - 40, {seed: 12});
     nameT = nm; subT = sb; callT = cl; lineT = ln;
-    return {land, Hh, band: land ? {x: W * .58, y: 0, w: W * .42, h: Hh} : {x: 0, y: bandTop, w: W, h: Hh - bandTop + 400, land}, bandTop};
+    return {land, Hh, band: land ? {x: W * .58, y: 0, w: W * .42, h: Hh} : {x: 0, y: bandTop, w: W, h: Hh - bandTop + 400, land}, bandTop, nY0: top, nY1: top + nh};
   };
   const cv = cx.canvas((g, t) => {
     const W = g.canvas.clientWidth, H = g.canvas.clientHeight;
@@ -541,23 +541,29 @@ function win(cx) {
     if (!m) spec = fitS;
     else {
       // orbit around the dart's middle: from below and to the side, to the final view
-      const e = eIO(prog(t, tm.orb0, tm.orb1)), th = lerp(48, 60, e) * RAD, ph = phE + side * lerp(62, 0, e) * RAD;
+      const e = eIO(prog(t, tm.orb0, tm.orb1)), th = lerp(48, 60, e) * RAD, ph = phE + side * lerp(22, 0, e) * RAD;
       const mid = add(ws.tip, mul(ws.a, 66)), base = camFromPos(add(mid, mul(dirOf(th, ph), lerp(120, 150, e))), mid, {}), dp = dartPts(ws.tip, ws.a);
       // approach: the dart alone, more than half the height. Time stopped: the dart still huge, with the spot it is about to hit under its tip
-      const spA = fitCam(base, dp, {x: 10, y: Hh * .19, w: W - 20, h: Hh * .62}, W, Hh, 5);
+      const spA = fitCam(base, dp, {x: 10, y: Hh * .03, w: W - 20, h: Hh * .6}, W, Hh, 5);
       const spH = fitCam(base, [...dp, T], {x: 10, y: 6, w: W - 20, h: Hh - 12}, W, Hh, 5);
       const sp = mixCam(spA, spH, eIO(prog(t, 1450, 1950)));
       spec = mixCam(sp, fitS, eIO(prog(t, HIT - 80, HIT + 760)));
       // the hit kicks the camera: a punch of zoom, a second one on the huge win
       const age = t - HIT; if (age > 0) spec = {...spec, zoom: spec.zoom * (1 + [.02, .045, .09][LV - 1] * Math.exp(-age / 90) + (LV === 3 ? .04 * Math.exp(-Math.abs(age - 150) / 60) : 0))};
     }
+    // the tip stays between 30 and 70 % of the width, whatever the segment
+    { const Vt = makeView(spec, W, Hh), tc = toCam(Vt, ws.tip); if (tc[2] > NEAR) { const x = scr(Vt, tc)[0]; spec = {...spec, ax: spec.ax + (x < W * .3 ? W * .3 - x : x > W * .7 ? W * .7 - x : 0) / W}; } }
     const V = makeView(spec, W, Hh);
     // the board's own camera: far behind the dart at first, anchored under the dart's tip, then blended into the real view
     let Vb = V, shadows = true;
-    if (m && t < 1700) {
-      const eb = eIO(prog(t, 900, 1700)), th = 26 * RAD, sb0 = cam({c: T, d: 200 + ws.rem * 1.9, th, ph: phE, zoom: 1});
-      const V0 = makeView(sb0, W, Hh), tc = toCam(V, ws.tip), tp = scr(V, tc), pT = scr(V0, toCam(V0, T));
-      const anch = {...sb0, ax: .5 + (clamp(tp[0], W * .25, W * .75) - pT[0]) / W, ay: .5 + (tp[1] - pT[1]) / Hh};
+    if (m && t < HIT + 250) {
+      // the target is half the width or more from the first image, ahead of the tip ON the dart's own line, and rushes at it without a pause until the hit
+      const p = prog(t, tm.w0, HIT), sb0 = cam({c: T, d: 800 * (150 / 800) ** (p ** 1.4), th: 44 * RAD, ph: phE, zoom: 1});
+      const V0 = makeView(sb0, W, Hh), tp = scr(V, toCam(V, ws.tip)), fl = scr(V, toCam(V, add(ws.tip, mul(ws.a, 100)))), pT = scr(V0, toCam(V0, T));
+      let ux = tp[0] - fl[0], uy = tp[1] - fl[1]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+      let sMax = 300; for (const [lo, hi, o, u] of [[W * .2, W * .8, tp[0], ux], [Hh * .3, Hh * .85, tp[1], uy]]) if (Math.abs(u) > 1e-3) sMax = Math.min(sMax, Math.max(0, ((u > 0 ? hi : lo) - o) / u));
+      const s = sMax * (1 - p ** 1.6), eb = eIO(prog(t, HIT - 150, HIT + 250));
+      const anch = {...sb0, ax: .5 + (tp[0] + ux * s - pT[0]) / W, ay: .5 + (tp[1] + uy * s - pT[1]) / Hh};
       Vb = makeView(mixCam(anch, spec, eb), W, Hh); shadows = eb > .98;
     }
     g.save();
@@ -565,9 +571,9 @@ function win(cx) {
     else if (m && t > tm.out) wipeClip(g, W, H, 1 - eIO(prog(t, tm.out, tm.x1)));
     if (t >= tm.w0) {
       const hitP = m ? prog(t, HIT, HIT + 250) : 1;
-      g.fillStyle = LV === 3 ? mix(STAGE, darker(pal.c, .5), .8 * eOut(hitP)) : STAGE; g.fillRect(0, 0, W, H);
+      g.fillStyle = LV === 3 ? mix(STAGE, pal.c, m ? eOut(prog(t, HIT, HIT + 140)) : 1) : STAGE; g.fillRect(0, 0, W, H);   // level 3: the whole screen in the player's solid colour, the board an ink silhouette on it
       const fade = m ? eOut(prog(t, HIT, HIT + 170)) : 1, vibs = m ? vibOf([wd], t).map(v => ({...v, amp: v.amp * [.7, 1, 1.8][LV - 1]})) : [];
-      drawTarget(g, Vb, {rimCol: LV > 1 ? pal.t : null, fade, lit, litCol: pal.c, litEdge: fade > .02 ? '#ffffff' : null, vib: vibs});
+      drawTarget(g, Vb, {rimCol: LV === 2 ? pal.t : null, fade, lit, litCol: LV === 3 ? PAPER : pal.c, litEdge: fade > .02 ? '#ffffff' : null, vib: vibs});
       if (shadows) paintDarts(g, V, [ws], pal); else sortedDart(g, V, ws, pal);
       // the one flash of the scene, on the huge win only: the player's colour, gone in 150 ms
       if (m && LV === 3 && t >= HIT && t < HIT + 150) { g.globalAlpha = .85 * (1 - prog(t, HIT, HIT + 150)); g.fillStyle = pal.c; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -577,11 +583,15 @@ function win(cx) {
         g.save();
         const off = (1 - rise) * (L.land ? b.w : Hh * .5);
         g.translate(L.land ? off : 0, L.land ? 0 : off);
-        g.beginPath(); if (L.land) { g.moveTo(b.x + 26, 0); g.lineTo(W + 30, 0); g.lineTo(W + 30, H); g.lineTo(b.x, H); } else { g.moveTo(-10, b.y + 26); g.lineTo(W + 10, b.y); g.lineTo(W + 10, H + 40); g.lineTo(-10, H + 40); }
-        g.closePath(); g.fillStyle = pal.c; g.fill();
-        const tt = m ? t : 1e5; drawCells(g, nameT.cells, tt);
-        drawCells(g, callT.cells, tt, {top: '#10151d', bot: '#0b0f15', ink: pal.t ?? PAPER});
-        drawCells(g, subT.cells, tt, {top: '#10151d', bot: '#0b0f15'});
+        // level 1: one band, behind the name only. Level 2: the lower half. Level 3: no band, the whole screen is the colour
+        const y0 = LV === 1 ? L.nY0 - 16 : 0, y1 = LV === 1 ? L.nY1 + 16 : H;
+        if (LV < 3) {
+          g.beginPath(); if (L.land) { g.moveTo(b.x + 26, y0); g.lineTo(W + 30, y0); g.lineTo(W + 30, y1); g.lineTo(b.x, y1); } else if (LV === 1) { g.moveTo(-10, y0 + 22); g.lineTo(W + 10, y0); g.lineTo(W + 10, y1); g.lineTo(-10, y1 + 22); } else { g.moveTo(-10, b.y + 26); g.lineTo(W + 10, b.y); g.lineTo(W + 10, H + 40); g.lineTo(-10, H + 40); }
+          g.closePath(); g.fillStyle = pal.c; g.fill();
+        }
+        const tt = m ? t : 1e5, soft = LV === 1 ? {top: '#243044', bot: '#1a2230'} : {top: '#10151d', bot: '#0b0f15'}; drawCells(g, nameT.cells, tt);
+        drawCells(g, callT.cells, tt, {...soft, ink: pal.t ?? PAPER});
+        drawCells(g, subT.cells, tt, soft);
         if (lineT) drawCells(g, lineT.cells, tt, {top: PAPER, bot: '#dfe2e7', ink: INK});
         g.restore();
       }
