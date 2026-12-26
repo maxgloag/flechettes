@@ -10,7 +10,7 @@
 //   strike(times, level, {at, gap})   (not `hits`: cx.hits is the board's group of darts) the shared sound + vibration of a double (2) or triple (3): `times` short rising notes, one per strike, louder and longer with
 //                     level 1..4; never longer than 400 ms a note. `at` = scene time of the first strike, `gap` = ms between strikes (default Kit.GAP[level]).
 //                     Returns the strike times [at, at + gap, ...]: draw the strikes on that clock so all directions sound the same.
-//   Kit.DUR           scene lengths: {1: 650, 2: 950, 3: 1400, 4: 1900, expr: 1200}. A double/triple/expr scene calls cx.done(Kit.DUR[...]); the page schedules
+//   Kit.DUR           scene lengths: {1: 650, 2: 950, 3: 1400, 4: 1900, expr: 1600}. An expression is complete at 600 ms at the latest and held for 750 ms at least. A double/triple/expr scene calls cx.done(Kit.DUR[...]); the page schedules
 //                     "À Léa" and the match-point scene after that length.
 // 'double' and 'triple' (the bull plays 'double'), 'expr', all short, never blocking (pointer-events:none, the next dart stops them):
 //   m, n              segment touched (m 1 single, 2 double, 3 triple; n 1..20 or 25; the bull is m 2, n 25)
@@ -35,7 +35,7 @@ const Kit = window.Kit = {
   ac() { try { return AC ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
 };
 let AC = null, WHITE = null, IR = null;
-Kit.DUR = {1:650, 2:950, 3:1400, 4:1900, expr:1200};
+Kit.DUR = {1:650, 2:950, 3:1400, 4:1900, expr:1600};
 Kit.GAP = {1:110, 2:150, 3:210, 4:280};   // ms between two strikes of a double or triple, by level
 const MAX = 400;   // owner's rule: sounds are short (impact, click, whoosh): tone and noise never last more than 400 ms, no beds, no crowd, no heartbeat
 const rnd = (a, b) => a + Math.random() * (b - a);

@@ -489,6 +489,7 @@ function win(cx) {
     dsE = Math.min(dsE, 3.6);
     if (tip.sx != null) { tip.xt = (tip.sx - pl.cx) / pl.sx; tip.yt = (tip.sy - pl.cy) / pl.sy; }
   }
+  const segLabel = G.disc ? 'BULL' : (['', '', 'D', 'T'][fin.m] ?? '') + fin.n, labS = FL === 2 ? Math.min(fitI(segLabel, pl.w * .8, 999), pl.h * .84 / CAP) : 0;
   const cs = Math.cos(G.psi0), sn = Math.sin(G.psi0), endB = {x: G.C.x + tip.xt * cs - tip.yt * sn, y: G.C.y + tip.xt * sn + tip.yt * cs}, Pend = {x: pl.cx, y: pl.cy};
   // --- timeline
   const piv0 = rel0 + T.a, piv1 = piv0 + T.b, nm0 = piv1 + 60, sub0 = nm0 + 280, line0 = nm0 + 600, out0 = nm0 + T.hold, ret1 = out0 + 640, END = ret1 + 60, tc = piv0 + T.b * .55, tr = ret1 - 30;
@@ -552,6 +553,11 @@ function win(cx) {
     const S = {x: P.x, y: P.y, psi: lerp(G.psi0, 0, eP), sx: lerp(u, pl.sx, eP), sy: lerp(u, pl.sy, FL === 3 ? eP ** 2 : eP), depth: lifted * 3.2 * u + eP * Math.min(15, pl.sx * 2.1), col, press: m ? press : 0, a: m ? 1 : 1, edge: tcDone ? mix(pal.c, '#ffffff', .5) : PAPER, ew: eP > .02 ? 2.6 : 1.4};
     if (!m) { const a = prog(t, rel0 + 250, rel0 + 600) * (t < out0 ? 1 : 1 - prog(t, out0, out0 + 250)); S.a = a; S.psi = 0; S.sx = pl.sx; S.sy = pl.sy; S.x = Pend.x; S.y = Pend.y; S.depth = Math.min(15, pl.sx * 2.1); if (a <= 0) S.a = 0; }
     const map = drawSeg(g, G, S);
+    // --- force 2: the winning segment engraved on its plate, huge, in the colours of the segment (none of the player's)
+    if (FL === 2 && t >= piv1 - 100) {
+      const q = m ? prog(t, piv1 - 100, piv1 + 40) : prog(t, rel0 + 600, rel0 + 800), pp = m ? lerp(1.18, 1, eOut5(prog(t - piv1, 0, 140))) : 1;
+      txt(g, segLabel, pl.cx, pl.cy + labS * .02 + sh.y, labS, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc: pp, a: q * outA * (m ? 1 : (t < out0 ? 1 : 0))});
+    }
     // --- the planted dart, on the piece
     if (plateDart) {
       const e = m ? eP : (showFinal ? 1 : 0), b = {x: lerp(plateDart.x, endB.x, e), y: lerp(plateDart.y, endB.y, e)}, q = map(b.x, b.y), qn = t - nm0, ds = lerp(u, dsE, e);
@@ -598,7 +604,9 @@ const segPiece = (m, n, rr = R.dIn) => {
 // The piece drawn solid at screen centre S.x,S.y: psi = its rotation, sx,sy = scale along its own axes (so it can widen into a plate), depth = thickness in px, col = face
 // Returns a map board point -> screen point, so that darts can ride on it
 function drawSeg(g, G, S) {
-  const k = 1 - .07 * (S.press || 0), sx = S.sx * k, sy = S.sy * k, d = S.depth, n = Math.max(1, Math.ceil(d));
+  // S.flip (rad): the piece turns over about its own horizontal axis: edge-on at 90 degrees (the thickness shows), then its dark back
+  const cf = S.flip ? Math.cos(S.flip) : 1, k = 1 - .07 * (S.press || 0), sx = S.sx * k, sy = S.sy * k * (cf >= 0 ? Math.max(cf, .035) : Math.min(cf, -.035)), d = S.depth * (1 + .9 * Math.abs(Math.sin(S.flip || 0))), n = Math.max(1, Math.ceil(d));
+  if (cf < 0) S = {...S, col: darker(S.col, .55)};
   const xf = () => { g.translate(S.x, S.y); g.rotate(S.psi); g.scale(sx, sy); g.rotate(-G.psi0); g.translate(-G.C.x, -G.C.y); };
   g.save(); g.globalAlpha *= S.a ?? 1;
   if (d > .3) {
@@ -606,7 +614,7 @@ function drawSeg(g, G, S) {
     for (let j = n; j >= 1; j--) { g.save(); g.translate(.58 * d * j / n, .82 * d * j / n); xf(); g.fillStyle = darker(S.col, .62); g.fill(G.path); g.restore(); }
   }
   g.save(); xf(); g.fillStyle = S.col; g.fill(G.path);
-  g.strokeStyle = S.edge ?? PAPER; g.lineWidth = (S.ew ?? 2.4) / Math.sqrt(sx * sy); g.lineJoin = 'round'; g.stroke(G.path);
+  g.strokeStyle = S.edge ?? PAPER; g.lineWidth = (S.ew ?? 2.4) / Math.sqrt(Math.abs(sx * sy)); g.lineJoin = 'round'; g.stroke(G.path);
   if (S.press > .01) { g.globalAlpha *= .4 * S.press; g.fillStyle = '#000'; g.fill(G.path); }
   g.restore(); g.restore();
   return (bx, by) => {
@@ -652,8 +660,10 @@ function zoneOf(cx, c0, u, pad = 36) {
 // ---------- double and triple: the touched segment itself lifts out of the board ----------
 // One strike = one note = the piece jumps one notch bigger and the number written on it changes (2 strikes for a double, 3 for a triple, on the clock of cx.strike).
 // Then it holds, goes back into its socket with a clack, and the wires around it twang once. The empty socket shows while it is away.
-// Level 1: small hop beside the socket. 2: bigger, still the segment's colour. 3: upright plate in the player's colour in the free half. 4: wide plate, the whole ring heaves behind it.
-// A: first strike (ms), H: length of one hop, ov: overshoot, rt: flight back, vib: time left after the clack, dep: thickness (px), f0: size of the first strike (of the last), g0: how far it has travelled at the first strike
+// Level 1: small hop beside the socket. 2: bigger, still the segment's colour. 3: upright plate in the player's colour in the free half. 4: wide plate; at every strike a wave
+// runs round the whole ring (each piece rises towards us, thick, then falls back), the last one the strongest.
+// Variant 1 (levels 1 and 2): the piece leaves sideways and tumbles over itself at every hop, its edge showing, instead of hopping towards the centre.
+// A: first strike (ms), H: length of one hop, ov: overshoot, rt: flight back, vib: time left after the clack, dep: thickness (px), g0: how far it has travelled at the first strike
 const LV = {
   1: {A: 110, H: 150, ov: 1.9, rt: 90,  vib: 90,  dep: 4,  f0: .74, g0: 1,   ds: 1, tw: .12, wr: .3},
   2: {A: 120, H: 170, ov: 1.7, rt: 110, vib: 170, dep: 6,  f0: .62, g0: .55, ds: 1.2, tw: .33, wr: .52},
@@ -662,62 +672,84 @@ const LV = {
 };
 function hit(cx) {
   const L = cx.force.level, K = LV[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
+  const vr = L <= 2 && cx.variant === 1;
   const {vis, c0, u} = placement(cx), G = segPiece(cx.m, cx.n, Math.hypot(cx.x, cx.y)), wire = wireOf(G), Z = zoneOf(cx, c0, u, Math.max(22, G.hu * u / 2 + 12)), {W, land, M, P, zone, bot} = Z;
   const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
   const mine = vis ? cx.darts.find(d => Math.abs(d.x - cx.x) < .5 && Math.abs(d.y - cx.y) < .5) : null, real = !!mine;
   const Wref = land ? zone.w : W - 2 * M, Cs = {x: c0.x + u * G.C.x, y: c0.y + u * G.C.y}, r2 = twm('00', 100) / 100;
+  const rr = Math.max(...tot.map(s => twm(String(s), 100) / 100)) + .09;       // widest total per unit of font size, outline included
   // ----- sizes. F = font size of the total at the last strike. The four levels hang on F4, so that a tight half never makes force 4 smaller than force 3
-  const Fl = lv => clamp(Wref * [.052, .066, .088, .105][lv - 1], 18, 46), lineH = lv => line ? Fl(lv) * 1.12 : 0, ds = lv => LV[lv].ds * u;
-  const HK = 1.02, sp = lv => 2.3 * LV[lv].dep;                                 // plate height per font size; room kept for the shadow
-  const room = (F, Wp, lv) => (Wp - F * r2) / 2 >= 50 * ds(lv) + 22;          // the dart fits in the plate's margin
-  const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // else it stands on the top edge and rises above it
-  let F4 = Math.min(Wref * .86 / r2, (zone.h - M - sp(4) - lineH(4) - (line ? 10 : 0)) / HK);
-  const Wp4 = Wref * .96; let top4 = !room(F4, Wp4, 4);
-  if (top4) F4 = Math.min(F4, (zone.h - M - sp(4) - lineH(4) - (line ? 10 : 0) - rise(4)) / HK);
-  let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr));
-  let Wp = L === 4 ? Wp4 : L === 3 ? Math.min(Wref * .96, Math.max(Wref * .74, F * r2 / .72)) : F * r2 / (L === 2 ? .72 : .7), Hp = HK * F;
+  const Fl = lv => clamp(Wref * [.052, .066, .08, .09][lv - 1], 18, 36), lineH = lv => line ? Fl(lv) * 1.12 : 0, lg = 5, ds = lv => LV[lv].ds * u;
+  const HK = lv => G.disc || lv < 4 ? 1.02 : .84, sp = lv => 2.3 * LV[lv].dep;  // plate height per font size (force 4 hugs its number); room kept for the shadow
+  const below = lv => Math.max(line ? lg + lineH(lv) : 0, sp(lv));              // under the plate: the line, or the room of its shadow (the line is written over it)
+  const rise = lv => Math.max(0, 61 * ds(lv) - 14);                              // dart on the top edge: it rises above it
+  // The dart stands at the bottom left of a plate, the total sits right of it (the plate narrows towards its inner edge): never one over the other
+  const rho = G.disc ? 1 : G.r1 / G.r2, hw = (w, yf) => w / 2 * (1 - (1 - rho) * yf);
+  const laneOf = (w, h, dd) => { const tx = -hw(w, .9) + 10; return {tx, ty: .4 * h, dr: tx + 48 * dd + 4, xr: hw(w, .9) - 5}; };
+  const laneF = (w, dd) => { const l = laneOf(w, 0, dd); return Math.max(0, (l.xr - l.dr) / rr); };
+  const Fmax = (lv, tm) => {
+    const Fh = (zone.h - below(lv) - (tm ? rise(lv) : 0)) / HK(lv), Wc = Wref * .98;
+    if (G.disc) return Math.min(Fh, Wref * .86 / r2);
+    return Math.min(Fh, tm || !real ? Wc * .9 / rr : laneF(Wc, ds(lv)));
+  };
+  const tm = real && (G.disc || Fmax(4, true) > Fmax(4, false)), lane = real && !tm && !G.disc;   // tm: the dart stands on the top edge; lane: at the bottom left
+  const F4 = Fmax(4, tm);
+  let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr)); if (L === 3) F = Math.min(F, Math.max(18, Fmax(3, tm)));
+  let Wp, Hp = HK(L) * F;
+  if (L === 4) Wp = Wref * .98;
+  else if (L === 3) { Wp = lane ? Wref * .98 : Math.min(Wref * .96, Math.max(Wref * .74, F * rr / .72)); if (lane) for (let w = Wref * .66; w <= Wref * .98; w += 3) if (laneF(w, ds(3)) >= F) { Wp = w; break; } }
+  else Wp = F * r2 / (L === 2 ? .72 : .7);
   if (G.disc) { const D = Math.min(Hp, Wp); Wp = Hp = D; F = D * .66 / r2; }
-  const topMode = L >= 3 && (L === 4 ? top4 : !room(F, Wp, 3));
   // ----- where it ends up
   let dest;
   const lineAbove = L <= 2 && P.y > c0.y + 8;
   if (L >= 3) {
-    const gh = (topMode ? rise(L) : 0) + Hp + (line ? 10 + lineH(L) : 0), y0 = zone.y + (zone.h - sp(L) - gh) / 2 + (topMode ? rise(L) : 0);
+    const rs = tm ? rise(L) : 0, gh = rs + Hp + (line ? lg + lineH(L) : 0), blk = Math.max(gh, rs + Hp + sp(L)), y0 = zone.y + (zone.h - blk) / 2 + rs;
     dest = {x: land ? zone.x + zone.w / 2 : W / 2, y: y0 + Hp / 2};
   } else {
     let vx = c0.x - P.x, vy = c0.y - P.y; const vl = Math.hypot(vx, vy); if (vl < 4) { vx = 0; vy = -1; } else { vx /= vl; vy /= vl; }
-    const off = L === 1 ? (Math.abs(vx) * Wp / 2 + Math.abs(vy) * Hp / 2) * .85 : Math.abs(vx) * Wp / 2 + Math.abs(vy) * Hp / 2 + 14 + (G.disc ? 8 * u : 0), lh = line ? lineH(L) + 6 : 0;
-    dest = {x: clamp(Cs.x + vx * off, M + Wp / 2, W - M - Wp / 2), y: clamp(Cs.y + vy * off, M + Hp / 2 + (lineAbove ? lh : 0), bot - M - Hp / 2 - (lineAbove ? 0 : lh))};
+    const lh = line ? lineH(L) + 6 : 0, place = (ax, ay) => {
+      const off = L === 1 ? (Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2) * .85 : Math.abs(ax) * Wp / 2 + Math.abs(ay) * Hp / 2 + 14 + (G.disc ? 8 * u : 0);
+      return {x: clamp(Cs.x + ax * off, M + Wp / 2, W - M - Wp / 2), y: clamp(Cs.y + ay * off, M + Hp / 2 + (lineAbove ? lh : 0), bot - M - Hp / 2 - (lineAbove ? 0 : lh))};
+    };
+    if (vr) { const a = place(-vy, vx), b = place(vy, -vx); dest = Math.hypot(a.x - Cs.x, a.y - Cs.y) >= Math.hypot(b.x - Cs.x, b.y - Cs.y) ? a : b; }   // sideways, towards the side with more room
+    else dest = place(vx, vy);
   }
-  // ----- the stages: one per strike, each a notch bigger and nearer to the destination
-  const fr = k => n > 1 ? k / (n - 1) : 1, f = k => lerp(K.f0, 1, fr(k)), gk = k => lerp(K.g0, 1, fr(k));
-  const stage = Array.from({length: n}, (_, k) => ({x: lerp(Cs.x, dest.x, gk(k)), y: lerp(Cs.y, dest.y, gk(k)), w: Wp * f(k), h: Hp * f(k), r: (k + 1) / n, d: K.dep * lerp(.55, 1, fr(k)), e: (k + 1) / n}));
-  const base = {x: Cs.x, y: Cs.y, w: G.chord * u, h: G.hu * u, r: 0, d: 0, e: 0};
+  // ----- the stages: one per strike, each a notch bigger and nearer to the destination, and a turn nearer to the horizontal (one way only: the last is straight, the one before at 12 degrees at most)
+  const fr = k => n > 1 ? k / (n - 1) : 1, f = k => lerp(K.f0, 1, fr(k)), gk = k => lerp(K.g0, 1, fr(k)), o0 = G.psi0;
+  // first strike: the origin angle, snapped to a plain horizontal (within 50 degrees of it) or a plain vertical, never a tilted diamond; then 12 degrees at most; then straight
+  const hz = Math.abs(o0) > Math.PI / 2 ? Math.sign(o0) * Math.PI : 0, d0 = o0 - hz, a0 = Math.abs(d0) <= 50 * RAD ? hz + d0 * .3 : hz + Math.sign(d0) * 90 * RAD;
+  const ang = k => k === n - 1 ? 0 : k === n - 2 && n > 2 ? Math.sign(o0) * Math.min(Math.abs(o0), 12 * RAD) : a0;
+  const stage = Array.from({length: n}, (_, k) => ({x: lerp(Cs.x, dest.x, gk(k)), y: lerp(Cs.y, dest.y, gk(k)), w: Wp * f(k), h: Hp * f(k), psi: ang(k), d: K.dep * lerp(.55, 1, fr(k)), e: (k + 1) / n}));
+  const base = {x: Cs.x, y: Cs.y, w: G.chord * u, h: G.hu * u, psi: o0, d: 0, e: 0}, KEYS = ['x', 'y', 'w', 'h', 'psi', 'd', 'e'];
   const ts = cx.strike(n, L, {at: K.A}), tSlam = len - K.vib, tRet = tSlam - K.rt, flipK = L === 3 ? n - 1 : L === 4 ? Math.min(1, n - 1) : 99;
   const hop = (t, k) => prog(t, ts[k] - .45 * K.H, ts[k] + .55 * K.H);
   const stateAt = t => {
     const s = {...base}; let prev = base, bump = 0;
-    stage.forEach((st, k) => { const p = hop(t, k), e = eB(p, K.ov); for (const q of ['x', 'y', 'w', 'h', 'r', 'd', 'e']) s[q] += (st[q] - prev[q]) * e; prev = st; bump += Math.sin(Math.PI * p); });
+    stage.forEach((st, k) => { const p = hop(t, k), e = eB(p, K.ov); for (const q of KEYS) s[q] += (st[q] - prev[q]) * e; prev = st; bump += Math.sin(Math.PI * p); });
     s.d += K.dep * .5 * bump;
-    const ret = eInP(prog(t, tRet, tSlam)); if (ret > 0) for (const q of ['x', 'y', 'w', 'h', 'r', 'd', 'e']) s[q] = lerp(s[q], base[q], ret);
+    const ret = eInP(prog(t, tRet, tSlam)); if (ret > 0) for (const q of KEYS) s[q] = lerp(s[q], base[q], ret);
     s.ret = ret; return s;
   };
-  // the dart rides on the piece; on a plate it moves to its margin (or its top edge)
-  const dsE = ds(L), tipAt = (() => {
-    if (L < 3) return null;
-    const sxF = Wp / G.chord, syF = Hp / G.hu, dx = topMode ? -.3 * Wp : -(Wp / 2 - 24), dy = topMode ? -Hp / 2 + 1.8 * syF : Hp / 2 - 40, xt = dx / sxF, yt = dy / syF, c = Math.cos(G.psi0), s = Math.sin(G.psi0);
+  // the dart rides on the piece; on a plate it moves to the bottom left (lane) or to its top edge
+  const dsE = ds(L), topTip = (() => {
+    if (!tm || L < 3) return null;
+    const sxF = Wp / G.chord, syF = Hp / G.hu, dx = -.3 * Wp, dy = -Hp / 2 + 1.8 * syF, xt = dx / sxF, yt = dy / syF, c = Math.cos(G.psi0), s = Math.sin(G.psi0);
     return {x: G.C.x + xt * c - yt * s, y: G.C.y + xt * s + yt * c};
   })();
-  // ----- the ring that heaves behind a force 4: from the touched piece both ways round, one by one
-  const kr = G.disc || cx.m === 2 ? 3 : 1, tW = ts[n - 1], i0 = G.i < 0 ? 0 : G.i;
-  const waveAt = j => { const dd = Math.min((j - i0 + 20) % 20, (i0 - j + 20) % 20); return tW + 30 + dd * 34; };
+  // ----- the ring that heaves behind a force 4: at each strike, from the touched piece both ways round, one by one; the last wave is the strongest
+  const kr = G.disc || cx.m === 2 ? 3 : 1, i0 = G.i < 0 ? 0 : G.i, ringD = j => Math.min((j - i0 + 20) % 20, (i0 - j + 20) % 20);
+  const wAmp = k => n > 1 ? lerp(.6, 1, k / (n - 1)) : 1, waveLam = (j, t) => {
+    let lam = 0; ts.forEach((tk, k) => { const p = prog(t, tk + 10 + ringD(j) * 36, tk + 10 + ringD(j) * 36 + 360), v = p <= 0 || p >= 1 ? 0 : p < .3 ? eOut(p / .3) : 1 - eIO((p - .3) / .7); lam = Math.max(lam, v * wAmp(k)); });
+    return lam;
+  };
   // ----- sounds and hand-over
   const sd = cx.snd;
   sd.noise({at: tSlam, dur: 40, f: 2200, q: 2.4, vol: .12 + .04 * L}); sd.tone({at: tSlam, f: 160, to: 70, dur: 110, vol: .16 + .06 * L});
-  if (L === 4) for (let j = 1; j <= 4; j++) sd.noise({at: tW + 60 + j * 120, dur: 30, f: 1500 + j * 450, q: 2, vol: .09});
+  if (L === 4) ts.forEach((tk, k) => { for (let j = 1; j <= 3; j++) sd.noise({at: tk + 40 + j * 90, dur: 30, f: 1500 + j * 450, q: 2, vol: .05 + .03 * wAmp(k)}); });
   cx.at(tSlam, () => { if (L >= 3) cx.vibrate([20]); });
   if (real && m) { cx.style(mine.el, {visibility: 'hidden'}); cx.at(tSlam, () => cx.style(mine.el, {visibility: 'visible'})); }
-  const lineS = Fl(L);
+  const lineS = Fl(L), flights = L >= 3 ? PAPER : pal.c;
   cx.canvas((g, t) => {
     const sh = shake(t, real && m), s = m ? stateAt(t) : {...stage[n - 1], ret: 0}, vs = L >= 3 ? [.38, .55][L - 3] : 0;
     const veil = m ? vs * eOut(prog(t, ts[0] - 40, ts[0] + 160)) * (1 - s.ret) : vs * (t > ts[0] && t < tRet ? 1 : 0), fade = m ? 1 : (t < ts[0] ? 0 : t < ts[0] + 120 ? prog(t, ts[0], ts[0] + 120) : t > tRet ? 1 - prog(t, tRet, tRet + 120) : 1);
@@ -725,13 +757,15 @@ function hit(cx) {
     // ----- anchored to the board
     g.save(); g.translate(c0.x + sh.x, c0.y + sh.y); g.rotate(sh.r); g.scale(u, u);
     if (veil > .005) { g.fillStyle = `rgba(4,6,10,${veil})`; g.beginPath(); g.arc(0, 0, R.rim + 3, 0, TAU); g.fill(); }
-    if (L === 4 && m) for (let j = 0; j < 20; j++) {   // the ring heaves
-      const p = prog(t, waveAt(j), waveAt(j) + 300), lam = p <= 0 || p >= 1 ? 0 : p < .3 ? eOut(p / .3) : 1 - eIO((p - .3) / .7); if (lam < .01 || j === G.i && kr === G.k) continue;
-      const q = board().q[j], pc = q.pieces[kr], rc = (pc.r1 + pc.r2) / 2, cxm = rc * Math.cos(q.am), cym = rc * Math.sin(q.am);
-      g.save(); g.fillStyle = '#03050a'; g.fill(pc.path); g.restore();
-      g.save(); g.translate(cxm + Math.cos(q.am) * 4 * lam, cym + Math.sin(q.am) * 4 * lam); const k = 1 + .2 * lam; g.scale(k, k); g.translate(-cxm, -cym);
-      g.save(); g.translate(2.4 * lam, 3.6 * lam); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(pc.path); g.restore();
-      slab(g, pc.path, 5 * lam, darker(pc.fill, .62)); g.fillStyle = mix(pc.fill, '#ffffff', .22 * lam); g.fill(pc.path); g.strokeStyle = PAPER; g.lineWidth = 1.5; g.globalAlpha = .9 * lam; g.stroke(pc.path); g.restore();
+    if (L === 4 && m) {   // the ring heaves: every piece rises towards us (1.35 about its centre), thick, hard shadow, then falls back
+      const ws = []; for (let j = 0; j < 20; j++) { const lam = waveLam(j, t); if (lam > .01 && !(j === G.i && kr === G.k)) ws.push([lam, j]); }
+      ws.sort((a, b) => a[0] - b[0]).forEach(([lam, j]) => {
+        const q = board().q[j], pc = q.pieces[kr], rc = (pc.r1 + pc.r2) / 2, cxm = rc * Math.cos(q.am), cym = rc * Math.sin(q.am);
+        g.save(); g.fillStyle = '#03050a'; g.fill(pc.path); g.restore();
+        g.save(); g.translate(cxm + Math.cos(q.am) * 7 * lam, cym + Math.sin(q.am) * 7 * lam); const k = 1 + .4 * lam; g.scale(k, k); g.translate(-cxm, -cym);
+        g.save(); g.translate(3 * lam, 4.5 * lam); g.fillStyle = 'rgba(0,0,0,.55)'; g.fill(pc.path); g.restore();
+        slab(g, pc.path, 8 * lam, darker(pc.fill, .62)); g.fillStyle = mix(pc.fill, '#ffffff', .2 * lam); g.fill(pc.path); g.strokeStyle = PAPER; g.lineWidth = 1.7; g.stroke(pc.path); g.restore();
+      });
     }
     if (m && t < tSlam + 8) drawHole(g, G, wire);
     if (m && t >= tSlam) { const tau = t - tSlam, a = [1.4, 1.8, 2.4, 3.2][L - 1] * Math.exp(-tau / 70) * Math.cos(tau * .1); if (tau < K.vib) twang(g, G, a); }
@@ -740,34 +774,40 @@ function hit(cx) {
     if (t < tSlam || !m) {
       const last = Math.max(-1, ...ts.map((x, k) => t >= x ? k : -1));
       const pk = m ? eOut(prog(t, 0, ts[0] - .45 * K.H)) * (1 - eIO(prog(t, ts[0] - .45 * K.H, ts[0] - .2 * K.H))) : 0;
-      const face = (last >= flipK && s.ret < .4) ? pal.c : G.fill, flipped = face === pal.c;
-      const sxk = s.w / G.chord, syk = s.h / G.hu, psi = lerp(G.psi0, 0, s.r);
-      const map = drawSeg(g, G, {x: s.x + sh.x * (1 - hop(t, 0)), y: s.y + sh.y * (1 - hop(t, 0)), psi, sx: sxk, sy: syk, depth: s.d, col: face, press: pk, a: fade});
+      const face = (last >= flipK && s.ret < .4) ? pal.c : G.fill;
+      const sxk = s.w / G.chord, syk = s.h / G.hu, px = s.x + sh.x * (1 - hop(t, 0)), py = s.y + sh.y * (1 - hop(t, 0)), th = vr && m ? TAU * eIO(prog(t, ts[0] - .3 * K.H, ts[n - 1] + .7 * K.H)) : 0;   // one full tumble over all the strikes
+      const map = drawSeg(g, G, {x: px, y: py, psi: s.psi, sx: sxk, sy: syk, depth: s.d, col: face, press: pk, a: fade, flip: vr ? th : undefined});
+      const cp = Math.cos(s.psi), sp_ = Math.sin(s.psi), at = (ox, oy) => ({x: px + ox * cp - oy * sp_, y: py + ox * sp_ + oy * cp});
+      const ed = lane && L >= 3 ? eB(hop(t, 0), K.ov) * (1 - s.ret) : s.e, dd = lerp(u, dsE, ed), ln = lane && L >= 3 ? laneOf(s.w, s.h, dd) : null;
       // the dart
       if (real && m) {
-        const e = s.e, b = tipAt ? {x: lerp(cx.x, tipAt.x, e), y: lerp(cx.y, tipAt.y, e)} : {x: cx.x, y: cx.y}, q = map(b.x, b.y), dsc = lerp(u, dsE, e);
-        g.save(); g.globalAlpha *= fade; g.translate(q.x, q.y); g.scale(dsc, dsc); drawDart(g, 0, 0, pal.c, {rot: wobble(t, m) * (1 - e)}); g.restore();
+        const b = topTip ? {x: lerp(cx.x, topTip.x, s.e), y: lerp(cx.y, topTip.y, s.e)} : {x: cx.x, y: cx.y}, q0 = map(b.x, b.y), q = ln ? (tp => ({x: lerp(q0.x, tp.x, ed), y: lerp(q0.y, tp.y, ed)}))(at(ln.tx, ln.ty)) : q0;
+        g.save(); g.globalAlpha *= fade; g.translate(q.x, q.y); g.scale(dd, dd); drawDart(g, 0, 0, flights, {rot: wobble(t, m) * (1 - ed)}); g.restore();
       }
-      // the total
+      // the total: one style all along (white, ink outline), at the same place relative to the plate
       if (last >= 0 && s.ret < .5) {
-        const Fk = F * s.w / Wp, p = t - ts[last], sc = m ? lerp(1.3, 1, eOut5(prog(p, 0, 130))) : 1, a = fade * (1 - prog(s.ret, .2, .5));
-        txt(g, String(tot[last]), s.x, s.y + Fk * .02, Fk, flipped ? {fill: pal.i, sc, a} : {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a});
+        let Fk = F * s.w / Wp, c = {x: px, y: py + Fk * .02};
+        if (ln) { Fk = Math.max(0, Math.min(Fk, (ln.xr - ln.dr) / rr)); const nw = Fk * rr; c = at(Math.min(ln.xr - nw / 2, Math.max(0, ln.dr + nw / 2)), 0); c.y += Fk * .02; }
+        const p = t - ts[last], sc = m ? lerp(1.3, 1, eOut5(prog(p, 0, 130))) : 1, a = fade * (1 - prog(s.ret, .2, .5));
+        if (Fk > 6) txt(g, String(tot[last]), c.x, c.y, Fk, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, sc, a});
       }
-      // the one line of text
+      // the one line of text, glued under the plate
       if (line && last >= 0 && s.ret < .3) {
-        const q = prog(t - ts[n - 1], 0, 120), fs = fitInk(g, line, W - 2 * M, lineS), yy = L >= 3 ? dest.y + Hp / 2 + 10 + lineH(L) / 2 : lineAbove ? dest.y - Hp / 2 - 6 - lineH(L) / 2 : dest.y + Hp / 2 + 6 + lineH(L) / 2;
+        const q = prog(t - ts[n - 1], 0, 120), fs = fitInk(g, line, W - 2 * M, lineS), yy = L >= 3 ? dest.y + Hp / 2 + lg + lineH(L) / 2 : lineAbove ? dest.y - Hp / 2 - 6 - lineH(L) / 2 : dest.y + Hp / 2 + 6 + lineH(L) / 2;
         const lx = clamp(dest.x, M + fs * tw(g, line, 100) / 100 / 2, W - M - fs * tw(g, line, 100) / 100 / 2);
         if (q > 0) txt(g, line, lx, yy, fs, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a: q * (1 - prog(s.ret, .1, .3))});
       }
     }
   });
+  if (cx.dbg !== false) console.error('DBGHIT ' + JSON.stringify({L, seg: cx.m + '/' + cx.n, F: Math.round(F), Wp: Math.round(Wp), Hp: Math.round(Hp), zh: Math.round(zone.h), tm, lane, vr}));
   cx.done(len);
 }
 
 // ---------- expr: engraved on the black number ring, which turns one notch; the band unrolls into a big plate ----------
 // A strip of the ring (its own length, thickness and curvature) straightens and grows until it reads from 2 m; the gloss is written under it; then it rolls back into the ring.
-// Level 1..4 sets the size, and from 3 the colour. "Bed and breakfast" serves its second line like a tray, "Bag of nails" rattles.
-const EX = {1: {share: .62, dep: 5}, 2: {share: .78, dep: 7}, 3: {share: .9, dep: 9}, 4: {share: .96, dep: 12}};
+// The gloss is engraved in the same plate, under the name (nothing is written over the app). Complete at 600 ms, held 750 ms at least. Level 1..4 sets the thickness, and from 3 the colour.
+// "Bed and breakfast" serves its second line like a tray, "Bag of nails" rattles.
+const EX = {1: {share: .86, dep: 5}, 2: {share: .88, dep: 7}, 3: {share: .9, dep: 9}, 4: {share: .9, dep: 12}};   // share of the width taken by the plate, all levels
 const splitName = s => {   // best balanced split in two lines, or the whole
   const w = s.split(' '); if (w.length < 2) return [s]; let best = null;
   for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), k = Math.max(a.length, b.length); if (!best || k < best.k) best = {k, l: [a, b]}; }
@@ -790,23 +830,21 @@ function expr(cx) {
   const {name, sub, id} = cx.expr, L = clamp(Math.round(cx.expr.level) || 1, 1, 4), K = EX[L], m = !cx.rm, len = Kit.DUR.expr, pal = cx.pal(cx.who);
   const {vis, c0, u} = placement(cx), rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t, Z = zoneOf(cx, c0, u), {W, land, M, zone} = Z;
   const Wref = land ? zone.w : W - 2 * M, up = String(name).toUpperCase(), sp = 2.3 * K.dep;
-  // ----- the final plate: one or two lines, as large as the width and the height allow
-  const subS = String(sub || ''), Wp = Wref * K.share, widthOf = (s, F) => twm(s, F) + F * .035 * s.length;
+  // ----- the final plate: one or two lines of name, the gloss under them, all in the plate
+  const subS = String(sub || ''), Wp = Wref * K.share, widthOf = (s, F) => twm(s, F) + F * .035 * s.length, TOP = .2, BOT = .2, GAP = .1, LH = .95;
   const fitLines = ls => {
-    const F0 = Wp * .92 / Math.max(...ls.map(s => widthOf(s, 100) / 100)), subH = subS ? 1.4 : 0;
-    // height budget: plate = F * (lines * .95 + .4), gloss = .36 F + gaps
-    const Fh = (zone.h - M - sp - 20) / (ls.length * .95 + .4 + subH * .36 * 1.15);
+    const F0 = Wp * .92 / Math.max(...ls.map(s => widthOf(s, 100) / 100)), Fh = (zone.h - sp - 6) / (TOP + BOT + LH * ls.length + (subS ? GAP + .42 : 0));
     return {ls, F: Math.min(F0, Fh, Wref * .34)};
   };
   let lay = fitLines([up]); const two = splitName(up); if (two.length === 2) { const t = fitLines(two); if (t.F > lay.F * 1.25) lay = t; }
-  const {ls, F} = lay, plateH = F * (ls.length * .95 + .4), subF = subS ? Math.min(Math.max(F * .4, 22), fitInk(MG, subS, Wref * .94, 999)) : 0, gap = 10;
-  const sag = Math.min(.04 * Wp, 16), kap1 = 8 * sag / (Wp * Wp), gh = plateH + sag + (subS ? gap + subF * 1.15 : 0);
+  const {ls, F} = lay, subF = subS ? Math.min(F * .38, fitInk(MG, subS, Wp * .9, 999)) : 0, plateH = F * (TOP + BOT + LH * ls.length) + (subS ? F * GAP + subF * 1.1 : 0);
+  const sag = Math.min(.04 * Wp, 16), kap1 = 8 * sag / (Wp * Wp), gh = plateH + sag;
   const dest = {x: land ? zone.x + zone.w / 2 : W / 2, y: zone.y + (zone.h - sp - gh) / 2 + plateH / 2};
   // ----- the strip as it sits on the ring (top of the ring), engraved with the whole name on one line
   const rc = (R.dOut + R.num) / 2, Pr = {x: c0.x, y: c0.y - rc * u}, h0 = (R.num - R.dOut) * u, kap0 = 1 / (rc * u), f0 = h0 * .62 / CAP;
   const oneF = Math.min(F, Wp * .92 / (widthOf(up, 100) / 100)), L0 = Math.max(twm(up, f0) + f0 * .035 * up.length + 26, 110), reflow = ls.length > 1;
-  const ts = cx.strike(2, L, {at: 130, gap: 380}), tC = len - 260, TURN = 18 * RAD;
-  const sd = cx.snd; sd.noise({at: 0, dur: 50, f: 2600, q: 3, vol: .12}); sd.noise({at: 520, dur: 40, f: 1800, q: 2.5, vol: .14}); sd.tone({at: 520, f: 150, to: 70, dur: 120, vol: .2});
+  const ts = cx.strike(2, L, {at: 130, gap: 300}), tC = len - 250, TURN = 18 * RAD, T1 = 440;   // T1: the plate is up; the gloss and the tray follow within 160 ms
+  const sd = cx.snd; sd.noise({at: 0, dur: 50, f: 2600, q: 3, vol: .12}); sd.noise({at: T1, dur: 40, f: 1800, q: 2.5, vol: .14}); sd.tone({at: T1, f: 150, to: 70, dur: 120, vol: .2});
   sd.noise({at: tC + 200, dur: 40, f: 2200, q: 2.5, vol: .12});
   const poly = (kap, Lc, h) => {   // the strip as a path around its centre point, curving down on both sides
     const p = new Path2D(), N = 36, pt = (s, d) => { const th = kap * s; return [Math.sin(th) / kap + d * Math.sin(th), (1 - Math.cos(th)) / kap - d * Math.cos(th)]; };
@@ -818,7 +856,7 @@ function expr(cx) {
   cx.canvas((g, t) => {
     const tt = m ? t : 1e5, sh = shake(t, false);
     if (!vis) padBoard(g, c0, u, rimCol, eOut(prog(t, 0, 200)) * (1 - prog(t, len - 150, len)));
-    const eo = m ? eB(prog(t, 140, 520), 1.1) : 1, ec = m ? eInP(prog(t, tC, len - 40), 2) : 0, e = eo * (1 - ec), fadeA = m ? 1 : prog(t, 0, 150) * (1 - prog(t, len - 150, len));
+    const eo = m ? eB(prog(t, 140, T1), 1.1) : 1, ec = m ? eInP(prog(t, tC, len - 40), 2) : 0, e = eo * (1 - ec), fadeA = m ? 1 : prog(t, 0, 150) * (1 - prog(t, len - 150, len));
     // the number ring: it turns one notch, its numbers fade, and come back when the strip rolls in
     if (m) {
       const rot = TURN * eIO(prog(t, 0, 240)) * (1 - eIO(prog(t, tC, len - 40))), na = (1 - prog(t, 90, 300)) + prog(t, tC + 120, len - 20);
@@ -830,7 +868,7 @@ function expr(cx) {
     // the strip
     const Lc = lerp(L0, Wp, e), h = lerp(h0, plateH, e), kap = lerp(kap0, kap1, clamp(e) ** .6);
     const lift = m ? eOut(prog(t, 60, 260)) * (1 - ec) : 1, depth = K.dep * lift, pos = {x: lerp(Pr.x, dest.x, e), y: lerp(Pr.y, dest.y, e)};
-    if (id === 'nails' && m && t > 520 && t < tC) { const age = t - 520, k = Math.exp(-age / 200); pos.x += Math.sin(age * .09) * 4 * k; }
+    if (id === 'nails' && m && t > T1 && t < tC) { const age = t - T1, k = Math.exp(-age / 200); pos.x += Math.sin(age * .09) * 4 * k; }
     const P = poly(kap, Lc, h), edgeA = m ? prog(t, 30, 160) * (1 - prog(ec, .6, 1)) : 1;
     g.save(); g.globalAlpha *= fadeA; g.translate(pos.x, pos.y);
     if (depth > .3) {
@@ -841,21 +879,22 @@ function expr(cx) {
     // the engraving: the whole name on one line at first, then the final lines
     const ta = m ? prog(t, 40, 200) * (1 - prog(ec, .4, .9)) : 1, x = reflow ? prog(e, .4, .55) : 1, fs1 = lerp(f0, oneF, clamp(e)), fsN = lerp(f0, F, clamp(e));
     const sty = {fill: ink, shadow: L >= 4 ? null : INK};
-    if (reflow ? x < 1 : true) { g.save(); g.globalAlpha *= ta * (reflow ? 1 - x : 1); bandText(g, up, fs1, kap, 0, sty); g.restore(); }
+    const dTop = fs => h / 2 - TOP * fs, dName = fs => dTop(fs) - LH * fs / 2;   // the gloss takes the bottom of the plate: the name sits at the top
+    if (reflow ? x < 1 : true) { g.save(); g.globalAlpha *= ta * (reflow ? 1 - x : 1); bandText(g, up, fs1, kap, subS ? lerp(0, dName(fs1), prog(e, .15, .7)) : 0, sty); g.restore(); }
     if (reflow && x > 0) {
       ls.forEach((s, i) => {
-        const d = ((ls.length - 1) / 2 - i) * fsN * .98; let dy = 0, a = 1;
-        if (id === 'bnb' && i === 1 && m) { const p = prog(t, 520, 880), bk = 1 - (1 - p) ** 3 * Math.cos(p * 9); dy = (1 - bk) * 46; a = prog(t, 500, 560); }
+        const d = subS ? dTop(fsN) - LH * fsN * (i + .5) : ((ls.length - 1) / 2 - i) * fsN * .98; let dy = 0, a = 1;
+        if (id === 'bnb' && i === 1 && m) { const p = prog(t, 330, 580), bk = 1 - (1 - p) ** 3 * Math.cos(p * 9); dy = (1 - bk) * 46; a = prog(t, 310, 370); }
         g.save(); g.globalAlpha *= ta * x * a; if (id === 'bnb' && i === 1 && m) { g.clip(P); }
         g.translate(0, dy); bandText(g, s, fsN, kap, d, sty); g.restore();
       });
     }
-    g.restore();
-    // the gloss, under the plate
-    if (subS && t >= 520 && (m ? ec < .3 : true)) {
-      const q = m ? prog(t, 520, 720) : 1, yy = dest.y + plateH / 2 + sag + gap + subF * .55, a = m ? q * (1 - prog(ec, .05, .3)) : fadeA;
-      txt(g, subS, dest.x, yy + (1 - q) * 10, subF, {fill: PAPER, stroke: INK, sw: .09, shadow: INK, a});
+    // the gloss: engraved in the plate, under the name
+    if (subS) {
+      const ga = m ? prog(t, 360, 480) * (1 - prog(ec, .3, .7)) : 1, sF = subF * clamp(e);
+      if (ga > .01 && sF > 6) { g.save(); g.globalAlpha *= ga; bandText(g, subS, sF, kap, -h / 2 + BOT * fsN + sF * .55, {fill: ink, shadow: L >= 4 ? null : INK}); g.restore(); }
     }
+    g.restore();
   });
   cx.done(len);
 }
