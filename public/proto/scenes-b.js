@@ -78,7 +78,7 @@ const dart = (g, col, o = {}) => {
 // Local frame: the middle of the base at (0,0), 100 high, the handle on the right. tilt (rad) about the base; slosh (rad) = tilt of the beer, set apart.
 const GLASS = '#e4e8ec', GLASS_S = '#a9b2bd', AMBER_S = '#b3790f', AMBER_L = '#f1bd55', FOAM = '#f6f3e6', FOAM_S = '#d3cdb5';
 const mug = (g, o = {}) => {
-  const {x = 0, y = 0, s = 1, tilt = 0, slosh = 0, foam = 1, drop = 0} = o;
+  const {x = 0, y = 0, s = 1, tilt = 0, slosh = 0, foam = 1, drop = 0, over = 0} = o;
   g.save(); g.translate(x, y); g.scale(s, s); if (tilt) g.rotate(tilt);
   const poly = (pts, f) => { g.fillStyle = f; g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); };
   // handle: two strokes, a shade one and the light one a hair up and left
@@ -105,10 +105,11 @@ const mug = (g, o = {}) => {
     g.fillStyle = FOAM_S; g.beginPath(); g.moveTo(-36, fy + 30 * sl + 3); g.lineTo(36, fy - 30 * sl + 3); g.lineTo(36, fy - 30 * sl + 10); g.lineTo(-36, fy + 30 * sl + 10); g.closePath(); g.fill();
     g.fillStyle = FOAM; g.beginPath(); g.moveTo(-36.5, fy + 30 * sl + 9);
     const bumps = [[-27, -16, 11], [-12, -21, 12.5], [4, -23, 13], [19, -20, 12], [31, -13, 10]];
-    g.lineTo(-36.5, fy + 30 * sl); bumps.forEach(([bx, by, br]) => { const k = foam; g.moveTo(bx + br, fy + by * k + 14); g.arc(bx, fy + by * k + 14 - br * .1, br, 0, TAU); });
+    g.lineTo(-36.5, fy + 30 * sl); bumps.forEach(([bx, by, br]) => { const k = foam * (1 + .5 * over), rk = br * (1 + .35 * over); g.moveTo(bx + rk, fy + by * k + 14); g.arc(bx, fy + by * k + 14 - rk * .1, rk, 0, TAU); });
     g.moveTo(-36.5, fy + 30 * sl - 3); g.lineTo(36.5, fy - 30 * sl - 3); g.lineTo(36.5, fy - 30 * sl + 11); g.lineTo(-36.5, fy + 30 * sl + 11); g.closePath(); g.fill();   // joins the bumps, never pokes out of them
     // drip
     g.beginPath(); g.moveTo(-36, fy + 6); g.lineTo(-31, fy + 6); g.lineTo(-31, fy + 26); g.arc(-33.5, fy + 26, 2.5, 0, Math.PI); g.lineTo(-36, fy + 6); g.fill();
+    if (over > 0.01) { g.fillStyle = FOAM; g.beginPath(); g.roundRect(-39.5, fy + 4, 9.5, 22 + 56 * over, 4.7); g.fill(); g.beginPath(); g.roundRect(29.5, fy + 8, 9.5, 14 + 40 * over, 4.7); g.fill(); g.fillStyle = FOAM_S; g.fillRect(-33.2, fy + 8, 3, 14 + 56 * over); g.fillRect(35.2, fy + 10, 3, 10 + 40 * over); }
     g.restore();
   }
   // a drop of foam that jumps
@@ -327,12 +328,21 @@ const bigName = (g, name, maxW, maxH) => {
 };
 const smoothstep = p => p * p * (3 - 2 * p);
 
+// Three strengths, one scene (cx.force.level 1..3): 1 the panel stays dark and a BAND in the winner's colour carries his name; 2 the whole front of the counter takes his colour;
+// 3 the whole screen does (wall and bottles in two tones of it), the mug stops so hard that everything standing jumps, the foam spills over and runs down the front in one clean tongue.
+// Under the name: the call ("Game shot", "Big fish") above, "gagne la manche" below it, then ONE true line (cx.force.line).
+const NIGHT = {bg: STAGE, wall: '#10171f', bot: '#16202c', botHi: '#1d2a3a', botLab: mix('#16202c', '#8aa0b8', .16), shelfA: '#1d2836', shelfB: '#0d131a', cone: '#131c27', pole: '#2a3646', head: '#3d4d63',
+  top: '#34425a', topEdge: '#4a5b76', lip: '#222d3f', lipEdge: '#2d3a50', panel: '#18212e', plank: '#121a25', foot: '#6f7885', footHi: '#9aa3af'};
+const tintOf = c => ({bg: mix(c, '#000000', .58), wall: mix(c, '#000000', .5), bot: mix(c, '#000000', .72), botHi: mix(c, '#000000', .4), botLab: mix(c, '#ffffff', .1), shelfA: mix(c, '#000000', .34), shelfB: mix(c, '#000000', .74),
+  cone: mix(c, '#000000', .62), pole: mix(c, '#000000', .42), head: mix(c, '#000000', .22), top: mix(c, '#ffffff', .22), topEdge: mix(c, '#ffffff', .5), lip: mix(c, '#000000', .28), lipEdge: mix(c, '#000000', .12),
+  panel: c, plank: mix(c, '#000000', .16), foot: mix(c, '#000000', .42), footHi: mix(c, '#000000', .22)});
 function win(cx) {
   const m = !cx.rm, who = cx.who, pal = cx.pal(who), names = cx.names, N = names.length;
+  const FL = clamp(Math.round(cx.force?.level) || 2, 1, 3), call = String(cx.call || 'Game shot').toUpperCase(), fline = String(cx.force?.line || ''), VI = [.55, 1, 1.7][FL - 1];
   const after = cx.scores.after, before = cx.scores.before[who], rem = cx.rows[who]?.querySelector('.rem'), fin = after[who];
   const losers = names.map((_, i) => i).filter(i => i !== who).sort((a, b) => (after[b] ?? 0) - (after[a] ?? 0));
   const Lc = losers.length, seats = [...losers, who], last = Lc ? losers[Lc - 1] : -1, sum = cx.summit();
-  const lastName = Lc ? String(names[last]) : '';
+  const tint = tintOf(pal.c), INKC = FL === 1 ? PAPER : pal.i;   // ink of the texts on the panel
   // --- timeline (ms from the landing)
   const T = m ? {on: 450, stop: 1400, wave: 2100, clac: 3300, flip: 3460, sub: 3900, out: 4950}
               : {on: 150, stop: 150, wave: 150, clac: 150, flip: 1500, sub: 1900, out: 3600};
@@ -344,11 +354,12 @@ function win(cx) {
     sd.noise({at: T.stop - 40, dur: 50, f: 1500, q: 3, vol: .24}); sd.tone({at: T.stop - 40, f: 300, to: 160, dur: 90, vol: .3});
     if (Lc) { sd.tone({at: T.stop + 20, f: 520, to: 880, dur: 120, type: 'triangle', vol: .13}); sd.tone({at: T.stop + 420, f: 440, to: 330, dur: 160, type: 'triangle', vol: .07}); }
     sd.noise({at: T.wave - 20, dur: 380, type: 'lowpass', f: 400, to: 1800, vol: .13});
-    sd.noise({at: T.clac, dur: 55, f: 2300, q: 2.5, vol: .38}); sd.tone({at: T.clac, f: 200, to: 80, dur: 160, vol: .42}); sd.tone({at: T.clac, f: 1760, dur: 170, vol: .09}); sd.tone({at: T.clac + 40, f: 700, to: 1050, dur: 100, type: 'triangle', vol: .1});
+    sd.noise({at: T.clac, dur: 55, f: 2300, q: 2.5, vol: .22 + .16 * VI}); sd.tone({at: T.clac, f: 200, to: 80, dur: 160, vol: .26 + .16 * VI}); sd.tone({at: T.clac, f: 1760, dur: 170, vol: .09}); sd.tone({at: T.clac + 40, f: 700, to: 1050, dur: 100, type: 'triangle', vol: .1});
+    if (FL === 3) { sd.tone({at: T.clac, f: 120, to: 42, dur: 300, vol: .42}); sd.noise({at: T.clac + 60, dur: 260, type: 'highpass', f: 2600, to: 1200, vol: .11}); sd.noise({at: T.clac + 6, dur: 140, f: 900, q: .8, vol: .2}); }
     sd.noise({at: T.flip, dur: 50, f: 2800, q: 3, vol: .3}); sd.tone({at: T.flip, f: 196, to: 120, dur: 220, vol: .4}); sd.tone({at: T.flip, f: 784, dur: 260, type: 'triangle', vol: .13}); sd.tone({at: T.flip + 80, f: 1175, dur: 260, type: 'triangle', vol: .11});
-    if (Lc) sd.noise({at: T.sub, dur: 35, f: 2000, q: 3, vol: .12});
+    if (fline) sd.noise({at: T.sub, dur: 35, f: 2000, q: 3, vol: .12});
   } else { sd.tone({at: T.flip, f: 784, dur: 260, type: 'triangle', vol: .15}); }
-  cx.say(`${names[who]} gagne la manche`); cx.vibrate([30, 40, 70]); cx.at(T.clac, () => cx.vibrate(40));
+  cx.say(`${names[who]} gagne la manche`); cx.vibrate(FL === 3 ? [30, 40, 70, 60, 40] : [30, 40, 70]); cx.at(T.clac, () => cx.vibrate(FL === 3 ? [70, 30, 40] : 40));
 
   let shown = null; const setRem = v => { if (v !== shown && rem) { shown = v; cx.text(rem, String(v)); } };
   setRem(before);
@@ -360,77 +371,88 @@ function win(cx) {
     if (t >= END) { if (!m && shown !== fin) setRem(fin); return false; }
     if (t < 200) return;                                              // the real board, the dart sticks
     if (!G) {
-      const u = Hh / 730, hm = Hh * (land ? .38 : .25), ms = hm / 100, yP = Hh * (land ? .45 : .5);
+      const u = Hh / 730, hm = Hh * (land ? .3 : .25), ms = hm / 100, yP = Hh * (land ? .37 : .5);
       // the dart is as long as DL; its stand is far enough from the mug that it can lean 25 degrees towards it with a real gap left
-      const DL = Hh * (land ? .3 : .22), ds = DL / 180, LEAN = .44, SLUMP = -.25, hopH = Math.max(30, Hh * .045);
+      const DL = Hh * (land ? .34 : .29), ds = DL / 180, LEAN = .44, SLUMP = -.25, hopH = Math.max(30, Hh * .045);
       const D = land ? W * (Lc >= 2 ? .4 : .6) : W * (Lc >= 2 ? 1.05 : 1.3), dOff = ms * 36 + 16 * u + DL * Math.sin(LEAN) + 14 * u;
       const X = k => k * D, XS = Lc ? X(Lc - 1) : X(0) - hm * .2, XL = X(Lc), XS0 = X(0) - (W * .5 + hm * .7);
       const camA = Lc ? XS : XL, SPREAD = DL * Math.sin(.8) + 26 * u, ofs = (76 * ms - (dOff + DL * Math.sin(-SLUMP + .05) + 22 * u)) / 2, panelTop = yP + 52 * u, P = Hh - panelTop;
-      G = {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY: yP + 20 * u, ds, LEAN, SLUMP, hopH};
+      G = {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY: yP + 20 * u, ds, DL, LEAN, SLUMP, hopH};
       G.dolly = Math.max(0, SPREAD - (W / 2 - dOff - ofs));   // how far the camera slides left so that the dart can fall in the frame
-      G.nameLay = bigName(g, String(names[who]).toUpperCase(), W * .92, P * (land ? .4 : .44));
-      G.s1 = fit(g, 'GAGNE LA MANCHE', W * .92, P * (land ? .26 : .14)); G.s2 = Lc ? fit(g, `${lastName} regarde passer`, W * .92, P * (land ? .2 : .12), 800) : 0;
       G.seatS = seats.map(i => fit(g, String(names[i]).toUpperCase(), Math.min(D * .84, W * .7), P * .3 / CAP));
+      // texts on the panel, top to bottom: call, name (on a band at force 1), "gagne la manche", the line. Force 3 keeps a strip free under the counter for the foam tongue.
+      const tongue = FL === 3 ? Math.max(40 * u, P * (land ? .26 : .24)) : 0, avail = P - tongue - 17 * u - 6 * u, nm = String(names[who]).toUpperCase();
+      const nl = bigName(g, nm, W * .92, avail * (land ? .46 : .4)), base = {cs: fit(g, call, W * .62, avail * (land ? .15 : .105)), ns: nl.size, s1: fit(g, 'GAGNE LA MANCHE', W * .92, avail * (land ? .17 : .12)), s2: fline ? fit(g, fline, W * .9, avail * (land ? .14 : .1), 800) : 0};
+      const tot = k => { const ns = base.ns * k, hn = nl.lines.length * ns * CAP + (nl.lines.length - 1) * ns * .14, pad = FL === 1 ? ns * .1 : 0, gp = avail * .035; return {hc: base.cs * k * CAP, hn, pad, hb: hn + 2 * pad, h1: base.s1 * k * CAP, h2: base.s2 * k * CAP, gp, T: base.cs * k * CAP + gp + hn + 2 * pad + gp * .85 + base.s1 * k * CAP + (fline ? gp * .75 + base.s2 * k * CAP : 0)}; };
+      let k = 1; for (let i = 0; i < 3; i++) k = Math.min(1, k * avail / tot(k).T);
+      const q = tot(k), y0 = panelTop + tongue + (avail - q.T) / 2 + 3 * u;
+      const yc = y0 + q.hc / 2, yb = y0 + q.hc + q.gp, yn = yb + q.pad + q.hn / 2, y1 = yb + q.hb + q.gp * .85 + q.h1 / 2, y2 = y1 + q.h1 / 2 + q.gp * .75 + q.h2 / 2;
+      G.lay = {lines: nl.lines, k, cs: base.cs * k, ns: nl.size * k, s1: base.s1 * k, s2: base.s2 * k, yc, band: {y0: yb, h: q.hb}, yn, y1, y2, tongue, q};
     }
-    const {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY, ds, LEAN, SLUMP, hopH} = G;
+    const {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY, ds, DL, LEAN, SLUMP, hopH} = G, LY = G.lay;
+    const col = FL === 3 && t >= T.clac, Pl = col ? tint : NIGHT, flipped = t >= T.flip, panelCol = FL === 2 ? flipped : false, tj = t - T.clac;
+    // everything standing on the counter jumps when the mug stops (force 3): two bounces, damped
+    const jmp = amp => tj < 0 || FL < 3 ? 0 : -amp * Math.abs(Math.sin(Math.PI * tj / 200)) * Math.exp(-tj / 170);
     // --- the mug: position, tilt, beer
-    let mx, tilt = 0, slosh = 0, drop = 0, cam;
+    let mx, tilt = 0, slosh = 0, drop = 0, cam, over = 0;
     if (m) {
       const pa = prog(t, T.on, T.stop), pm = 1 - (1 - pa) ** 2.3, pb = prog(t, T.wave, T.clac), pmb = pb ** 2;
       // the camera stays on the loser's dart while the mug leaves (it watches the dart follow, then fall), THEN whips after the mug and stops with it
       if (t < T.wave) { mx = lerp(XS0, XS, pm); cam = lerp(X(0), camA, pm); }
       else { mx = lerp(XS, XL, pmb); cam = lerp(camA - G.dolly * eIO(prog(t, T.wave + 250, T.wave + 650)), mx, eIO(prog(t, T.wave + HOLD, T.clac))); }
-      // leaning back while braking, then a damped rock; again when it is pushed off and when it stops dead
+      // leaning back while braking, then a damped rock; again when it is pushed off and when it stops dead (harder from force 1 to 3)
       const rock = (at, k) => { const tau = (t - at) / 1000; return tau < 0 ? 0 : -k * Math.exp(-6.5 * tau) * Math.cos(20 * tau); };
       if (t < T.stop) tilt = -.13 * eOut(prog(t, T.stop - 380, T.stop)) * (t >= T.on ? 1 : 0);
       else if (t < T.wave) tilt = rock(T.stop, .13);
-      else if (t < T.clac) tilt = -.1 * eOut(prog(t, T.wave, T.wave + 330)) - .06 * eIn(prog(t, T.clac - 130, T.clac));
-      else tilt = rock(T.clac, .16);
+      else if (t < T.clac) tilt = -.1 * eOut(prog(t, T.wave, T.wave + 330)) - (.04 + .03 * VI) * eIn(prog(t, T.clac - 130, T.clac));
+      else tilt = rock(T.clac, .1 + .06 * VI);
       slosh = -1.8 * tilt;
       if (t >= T.stop + 330 && t < T.wave) slosh += .2 * smoothstep(prog(t, T.wave - 220, T.wave));   // the beer comes back forward, in a wave
-      drop = prog(t, T.clac, T.clac + 440);
+      drop = FL < 3 ? prog(t, T.clac, T.clac + 440) : 0; over = FL === 3 ? prog(t, T.clac + 20, T.clac + 420) : 0;
     } else { mx = XL; cam = XL; }
     const camX = cam + ofs, sx = wx => W / 2 + (wx - camX);
     // --- set: night, shelf of bottles (far, slow), lamps, counter
-    g.fillStyle = STAGE; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#10171f'; g.fillRect(0, 0, W, yP);
+    g.fillStyle = Pl.bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = Pl.wall; g.fillRect(0, 0, W, yP);
     const par = (k, off) => W / 2 + (off - camX * k);
-    const shelfY = yP - Hh * .24;
+    const shelfY = yP - Hh * .24, bj = jmp(15 * u);
     { const pitch = 52 * u + 6, k = .42, i0 = Math.floor((camX * k - W / 2 - 40) / pitch), i1 = Math.ceil((camX * k + W / 2 + 40) / pitch);
+      g.save(); g.translate(0, bj);
       for (let i = i0; i <= i1; i++) {
         const rn = seeded(i * 97 + 11), kind = rn(), bh = (kind < .3 ? 98 : kind < .7 ? 78 : 62) * u * (.9 + rn() * .25), bw = (kind < .3 ? 24 : 32) * u, x = par(k, i * pitch);
-        g.fillStyle = '#16202c'; g.fillRect(x - bw / 2, shelfY - bh * .62, bw, bh * .62);
+        g.fillStyle = Pl.bot; g.fillRect(x - bw / 2, shelfY - bh * .62, bw, bh * .62);
         g.beginPath(); g.moveTo(x - bw * .2, shelfY - bh * .62); g.lineTo(x - bw * .2, shelfY - bh * .86); g.lineTo(x - bw * .12, shelfY - bh); g.lineTo(x + bw * .12, shelfY - bh); g.lineTo(x + bw * .2, shelfY - bh * .86); g.lineTo(x + bw * .2, shelfY - bh * .62); g.fill();
-        g.fillStyle = '#1d2a3a'; g.fillRect(x - bw / 2, shelfY - bh * .62, bw * .28, bh * .62);
-        g.fillStyle = mix('#16202c', '#8aa0b8', .16); g.fillRect(x - bw / 2 + 1, shelfY - bh * .46, bw - 2, bh * .16);
+        g.fillStyle = Pl.botHi; g.fillRect(x - bw / 2, shelfY - bh * .62, bw * .28, bh * .62);
+        g.fillStyle = Pl.botLab; g.fillRect(x - bw / 2 + 1, shelfY - bh * .46, bw - 2, bh * .16);
       }
-      g.fillStyle = '#1d2836'; g.fillRect(0, shelfY, W, 7 * u); g.fillStyle = '#0d131a'; g.fillRect(0, shelfY + 7 * u, W, 5 * u); }
+      g.restore();
+      g.fillStyle = Pl.shelfA; g.fillRect(0, shelfY + bj, W, 7 * u); g.fillStyle = Pl.shelfB; g.fillRect(0, shelfY + 7 * u + bj, W, 5 * u); }
     // lamps
     { const pitch = Math.max(W * 1.1, D * 1.05), k = .8, i0 = Math.floor((camX * k - W) / pitch), i1 = Math.ceil((camX * k + W) / pitch);
       for (let i = i0; i <= i1; i++) {
         const x = par(k, i * pitch + pitch * .25), topY = 0, sy = Hh * .1, sw = 62 * u, cw = 150 * u;
-        g.fillStyle = '#131c27'; g.beginPath(); g.moveTo(x - sw * .5, sy + 24 * u); g.lineTo(x + sw * .5, sy + 24 * u); g.lineTo(x + cw, yP); g.lineTo(x - cw, yP); g.closePath(); g.fill();
-        g.fillStyle = '#2a3646'; g.fillRect(x - 1.5 * u, topY, 3 * u, sy);
-        g.fillStyle = '#3d4d63'; g.beginPath(); g.moveTo(x - 14 * u, sy); g.lineTo(x + 14 * u, sy); g.lineTo(x + sw * .5, sy + 26 * u); g.lineTo(x - sw * .5, sy + 26 * u); g.closePath(); g.fill();
+        g.fillStyle = Pl.cone; g.beginPath(); g.moveTo(x - sw * .5, sy + 24 * u); g.lineTo(x + sw * .5, sy + 24 * u); g.lineTo(x + cw, yP); g.lineTo(x - cw, yP); g.closePath(); g.fill();
+        g.fillStyle = Pl.pole; g.fillRect(x - 1.5 * u, topY, 3 * u, sy);
+        g.fillStyle = Pl.head; g.beginPath(); g.moveTo(x - 14 * u, sy); g.lineTo(x + 14 * u, sy); g.lineTo(x + sw * .5, sy + 26 * u); g.lineTo(x - sw * .5, sy + 26 * u); g.closePath(); g.fill();
         g.fillStyle = PAPER; g.fillRect(x - sw * .5 + 3 * u, sy + 24 * u, sw - 6 * u, 4 * u);
       } }
     // counter: top surface, lip, panel
-    const flipped = t >= T.flip;
-    g.fillStyle = '#34425a'; g.fillRect(0, yP, W, 34 * u); g.fillStyle = '#4a5b76'; g.fillRect(0, yP, W, 2.5 * u);
-    g.fillStyle = '#222d3f'; g.fillRect(0, yP + 34 * u, W, 18 * u); g.fillStyle = '#2d3a50'; g.fillRect(0, yP + 34 * u, W, 3 * u);
-    g.fillStyle = flipped ? pal.c : '#18212e'; g.fillRect(0, panelTop, W, Hh - panelTop);
-    if (!flipped) { g.fillStyle = '#121a25'; const pl = 150 * u; for (let i = Math.floor((camX - W / 2) / pl); i <= Math.ceil((camX + W / 2) / pl); i++) g.fillRect(sx(i * pl), panelTop, 2 * u, P); }
-    g.fillStyle = '#6f7885'; g.fillRect(0, Hh - 13 * u, W, 6 * u); g.fillStyle = '#9aa3af'; g.fillRect(0, Hh - 13 * u, W, 2 * u);
-    // seats: coaster, name on the panel
+    g.fillStyle = Pl.top; g.fillRect(0, yP, W, 34 * u); g.fillStyle = Pl.topEdge; g.fillRect(0, yP, W, 2.5 * u);
+    g.fillStyle = Pl.lip; g.fillRect(0, yP + 34 * u, W, 18 * u); g.fillStyle = Pl.lipEdge; g.fillRect(0, yP + 34 * u, W, 3 * u);
+    g.fillStyle = panelCol ? pal.c : Pl.panel; g.fillRect(0, panelTop, W, Hh - panelTop);
+    if (!panelCol) { g.fillStyle = Pl.plank; const pl = 150 * u; for (let i = Math.floor((camX - W / 2) / pl); i <= Math.ceil((camX + W / 2) / pl); i++) g.fillRect(sx(i * pl), panelTop, 2 * u, P); }
+    g.fillStyle = Pl.foot; g.fillRect(0, Hh - 13 * u, W, 6 * u); g.fillStyle = Pl.footHi; g.fillRect(0, Hh - 13 * u, W, 2 * u);
+    // seats: coaster, name on the panel (the names go when the winner's colour takes the panel, or when his name is announced)
+    const cj = jmp(7 * u);
     seats.forEach((pi, k) => {
       const pc = cx.pal(pi), x = sx(X(k));
       if (x < -300 || x > W + 300) return;
-      g.fillStyle = darker(pc.c, .45); g.beginPath(); g.ellipse(x, baseY + 5 * u, 98 * u, 14 * u, 0, 0, TAU); g.fill();
-      g.fillStyle = pc.c; g.beginPath(); g.ellipse(x, baseY, 98 * u, 14 * u, 0, 0, TAU); g.fill();
-      g.strokeStyle = mix(pc.c, '#ffffff', .4); g.lineWidth = 2 * u; g.beginPath(); g.ellipse(x, baseY, 82 * u, 10.6 * u, 0, 0, TAU); g.stroke();
-      if (!flipped) txt(g, String(names[pi]).toUpperCase(), x, panelTop + P * .46, G.seatS[k], {fill: pc.t, shadow: '#0c1016'});
+      g.fillStyle = darker(pc.c, .45); g.beginPath(); g.ellipse(x, baseY + 5 * u + cj, 98 * u, 14 * u, 0, 0, TAU); g.fill();
+      g.fillStyle = pc.c; g.beginPath(); g.ellipse(x, baseY + cj, 98 * u, 14 * u, 0, 0, TAU); g.fill();
+      g.strokeStyle = mix(pc.c, '#ffffff', .4); g.lineWidth = 2 * u; g.beginPath(); g.ellipse(x, baseY + cj, 82 * u, 10.6 * u, 0, 0, TAU); g.stroke();
+      if (!flipped && !col) txt(g, String(names[pi]).toUpperCase(), x, panelTop + P * .46, G.seatS[k], {fill: pc.t, shadow: '#0c1016'});
     });
-    // darts, standing in the wood to the left of each coaster
+    // darts, standing in the wood to the left of each coaster (bigger than before: they are the actors, they stand about as tall as the mug)
     const darts = seats.map((pi, k) => {
       const pc = cx.pal(pi), x0 = X(k) - dOff, isW = pi === who, idle = isW ? .02 : -.05 - .05 * (k % 2);
       let ang = idle, hop = 0;
@@ -451,33 +473,45 @@ function win(cx) {
             }
             if (t >= T.stop - 40 && t < T.stop + 340) hop = -hopH * Math.sin(Math.PI * prog(t, T.stop - 40, T.stop + 340));
           } else if (mx - x0 > W * .75) ang = lerp(ang, .5, eBack(prog(mx - x0, W * .75, W * 1.05)));
+          hop += jmp(hopH * .9);
         } else {
           ang = lerp(ang, 0, prog(t, T.clac, T.clac + 160));
-          const q = prog(t, T.clac + 30, T.clac + 360); hop = -hopH * .8 * 4 * q * (1 - q);
+          const q = prog(t, T.clac + 30, T.clac + 360); hop = -hopH * (.55 + .25 * VI) * 4 * q * (1 - q) + jmp(hopH * .6);
         }
       } else if (!isW) ang = pi === last ? .85 : .5;
-      return {x: sx(x0), y: yP + 9 * u, ang, hop, col: pc.c};
+      return {x: sx(x0), y: yP + 9 * u, ang, hop, col: isW && col ? PAPER : pc.c};
     });
     darts.forEach(d => {
       g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(d.x + 8 * u, d.y + 3 * u, 16 * u, 4 * u, 0, 0, TAU); g.fill();
       dart(g, d.col, {x: d.x, y: d.y + d.hop, s: ds, rot: -90 * RAD + d.ang});
     });
-    // the mug
+    // --- force 3: the foam spills over, a puddle on the counter and a clean tongue down the front. It never reaches the texts (they start under it).
     const mxS = sx(mx);
+    if (FL === 3 && t > T.clac + 20) {
+      const o1 = eOut(prog(t, T.clac + 40, T.clac + 300)), o2 = eOut5(prog(t, T.clac + 120, T.clac + 700)), tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 25 * ms + 4 * u, w1 = 15 * ms + 3 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
+      g.fillStyle = FOAM_S; g.beginPath(); g.ellipse(tx + 4 * u, baseY + 11 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
+      g.fillStyle = FOAM; g.beginPath(); g.ellipse(tx, baseY + 8 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
+      if (yEnd - topY > w1 * 2) {
+        const path = () => { g.beginPath(); g.moveTo(tx - w0, topY); g.lineTo(tx + w0, topY); g.lineTo(tx + w1, yEnd - w1); g.arc(tx, yEnd - w1, w1, 0, Math.PI); g.closePath(); };
+        path(); g.fillStyle = FOAM; g.fill(); g.save(); path(); g.clip(); g.fillStyle = FOAM_S; g.beginPath(); g.moveTo(tx + w0 * .35, topY); g.lineTo(tx + w0 + 2, topY); g.lineTo(tx + w1 + 2, yEnd); g.lineTo(tx + w1 * .3, yEnd); g.closePath(); g.fill(); g.restore();
+      }
+    }
+    // the mug
     g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(mxS + 24 * u, baseY + 6 * u, 84 * u, 9 * u, 0, 0, TAU); g.fill();
-    mug(g, {x: mxS, y: baseY, s: ms, tilt, slosh, drop});
-    // --- the panel turns to the winner's colour, his name is stamped on it
+    mug(g, {x: mxS, y: baseY, s: ms, tilt, slosh, drop, over});
+    // --- the colour takes the panel, the name is stamped on it
     if (flipped) {
       const q = t - T.flip, a = m ? 1 : prog(q, 0, 150), sc = m ? lerp(1.15, 1, eOut5(prog(q, 0, 140))) : 1;
-      const {lines, size} = G.nameLay, nh = lines.length * size * CAP + (lines.length - 1) * size * .14, gap = P * .045;
-      const showSub2 = Lc && t >= T.sub, tot = nh + gap + G.s1 * CAP + (Lc ? gap * .8 + G.s2 * CAP : 0);
-      let y = panelTop + (P - tot) / 2;
       g.save(); g.globalAlpha = a;
-      lines.forEach((l, i) => { const cy = y + size * CAP / 2 + i * (size * CAP + size * .14); g.save(); g.translate(W / 2, cy); g.scale(sc, sc); txt(g, l, 0, 0, size, {fill: pal.i}); g.restore(); });
-      y += nh + gap;
-      txt(g, 'GAGNE LA MANCHE', W / 2, y + G.s1 * CAP / 2, G.s1, {fill: pal.i, w: 800, a: m ? prog(q, 120, 300) : 1});
-      y += G.s1 * CAP + gap * .8;
-      if (showSub2) { const v = t - T.sub; txt(g, `${lastName} regarde passer`, W / 2, y + G.s2 * CAP / 2 + (m ? (1 - eOut(prog(v, 0, 200))) * 10 : 0), G.s2, {fill: pal.i, w: 800, a: m ? prog(v, 0, 200) : 1}); }
+      if (FL === 1) {   // the band: edge to edge, the winner's colour, a darker rule under it
+        const b = LY.band, bw = m ? eOut5(prog(q, 0, 150)) * W : W;
+        g.fillStyle = darker(pal.c, .45); g.fillRect(0, b.y0 + b.h, bw, Math.max(3, 4 * u)); g.fillStyle = pal.c; g.fillRect(0, b.y0, bw, b.h);
+      }
+      if (LY.cs > 5) txt(g, call, W / 2, LY.yc, LY.cs, {fill: INKC, ls: LY.cs * .1, w: 800, a: m ? prog(q, 60, 220) : 1});
+      const lns = LY.lines, nh = lns.length * LY.ns * CAP + (lns.length - 1) * LY.ns * .14;
+      lns.forEach((l, i) => { const cy = LY.yn - nh / 2 + LY.ns * CAP / 2 + i * (LY.ns * CAP + LY.ns * .14); g.save(); g.translate(W / 2, cy); g.scale(sc, sc); txt(g, l, 0, 0, LY.ns, {fill: FL === 1 ? pal.i : pal.i}); g.restore(); });
+      txt(g, 'GAGNE LA MANCHE', W / 2, LY.y1, LY.s1, {fill: INKC, w: 800, a: m ? prog(q, 120, 300) : 1});
+      if (fline && t >= T.sub) { const v = t - T.sub; txt(g, fline, W / 2, LY.y2 + (m ? (1 - eOut(prog(v, 0, 200))) * 10 : 0), LY.s2, {fill: INKC, w: 700, a: m ? prog(v, 0, 200) : 1}); }
       g.restore();
     }
     // --- the cuts: black, then the lamp comes on (t 200 to the lamp: the board is replaced by black)
