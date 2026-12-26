@@ -156,6 +156,8 @@ Kit.run = (fn, init, onDone) => {
       const ok = navigator.vibrate(pattern); if (ok && !buzz) { buzz = true; undo.push(() => navigator.vibrate(0)); } return ok;
     },
     anim(el, kf, o) { if (!live || !el) return null; const a = el.animate(kf, o); undo.push(() => a.cancel()); return a; },
+    // Event listener removed with the scene (a resting canvas listens to scroll / resize to redraw once)
+    on(target, type, fn, o) { if (!live) return; target.addEventListener(type, fn, o); undo.push(() => target.removeEventListener(type, fn, o)); },
     at(ms, fn) {
       if (!live) return 0;
       const id = setTimeout(() => { timers.delete(id); if (live) guard(fn); }, Math.max(0, ms - (performance.now() - t0)));
