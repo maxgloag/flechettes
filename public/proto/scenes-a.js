@@ -640,14 +640,14 @@ function twang(g, G, amp) {
 const padBoard = (g, c0, u, rimCol, a) => { if (a <= 0) return; const B = board(); g.save(); g.globalAlpha *= a; g.translate(c0.x, c0.y); g.scale(u, u); drawBack(g, rimCol); drawHub(g); B.q.forEach(q => drawQ(g, q, {})); g.restore(); };
 
 // The screen for a short scene: the zone opposite to the segment (the other half of the screen in portrait, the side away from the board in landscape), above "Raté" and "Annuler"
-function zoneOf(cx, c0, u) {
+function zoneOf(cx, c0, u, pad = 36) {
   const W = cx.W, H = cx.H, Hh = H - barH(), land = W > H * 1.15, M = 10, P = {x: c0.x + u * (cx.x ?? 0), y: c0.y + u * (cx.y ?? 0)}, ru = u * R.rim;
   const tops = ['missBtn', 'undoBtn'].map(i => document.getElementById(i)?.getBoundingClientRect().top).filter(v => v > 40), bot = Math.min(Hh, ...tops);
   let zone;
   if (land) { const bx = c0.x + ru + 14; zone = c0.x < W / 2 ? {x: bx, y: M, w: W - bx - M, h: bot - 2 * M} : {x: M, y: M, w: c0.x - ru - 14 - M, h: bot - 2 * M}; }
   else {
-    const up = P.y - 36 - M, down = bot - M - (P.y + 36), low = P.y <= c0.y + 8, pref = low ? down : up, other = low ? up : down, flip = pref < 170 && other > pref * 1.15 || other > pref * 1.6;
-    zone = (low ? flip : !flip) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + 36, w: W - 2 * M, h: down};
+    const up = P.y - pad - M, down = bot - M - (P.y + pad), low = P.y <= c0.y + 8, pref = low ? down : up, other = low ? up : down, flip = pref < 170 && other > pref * 1.15 || other > pref * 1.6;
+    zone = (low ? flip : !flip) ? {x: M, y: M, w: W - 2 * M, h: up} : {x: M, y: P.y + pad, w: W - 2 * M, h: down};
   }
   return {W, H, Hh, land, M, P, c0, ru, zone, bot};
 }
@@ -665,7 +665,7 @@ const LV = {
 };
 function hit(cx) {
   const L = cx.force.level, K = LV[L], m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), tot = cx.total, n = tot.length, line = cx.line ? String(cx.line).toUpperCase() : '';
-  const {vis, c0, u} = placement(cx), G = segPiece(cx.m, cx.n, Math.hypot(cx.x, cx.y)), wire = wireOf(G), Z = zoneOf(cx, c0, u), {W, land, M, P, zone, bot} = Z;
+  const {vis, c0, u} = placement(cx), G = segPiece(cx.m, cx.n, Math.hypot(cx.x, cx.y)), wire = wireOf(G), Z = zoneOf(cx, c0, u, Math.max(22, G.hu * u / 2 + 12)), {W, land, M, P, zone, bot} = Z;
   const rimCol = getComputedStyle(cx.svg.querySelector('.rim')).stroke || pal.t;
   const mine = vis ? cx.darts.find(d => Math.abs(d.x - cx.x) < .5 && Math.abs(d.y - cx.y) < .5) : null, real = !!mine;
   const Wref = land ? zone.w : W - 2 * M, Cs = {x: c0.x + u * G.C.x, y: c0.y + u * G.C.y}, r2 = twm('00', 100) / 100;
