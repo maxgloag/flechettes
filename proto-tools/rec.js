@@ -1,0 +1,43 @@
+// Throwaway, removed with public/proto before merge. Records one prototype scene in headless WebKit (iPhone engine), sound off, and builds contact sheets.
+// node rec.js --dir a --scene 180|balle|tete|win [--size 390x844] [--quick] [--rm] [--tap ms] [--secs n] [--step ms] [--from ms] [--to ms] [--names Tom,Léa] [--out name] [--shots folder, default: next to the clone]
+// "win" = balle, then the winning dart is planted 2.5 s after match point starts. The green clock = ms since the current scene started.
+const fs=require('fs'),path=require('path'),http=require('http'),{execFileSync}=require('child_process');
+const {webkit}=require(path.join(process.env.HOME,'.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
+const a=process.argv.slice(2),opt=(k,d)=>{const i=a.indexOf('--'+k);return i<0?d:(a[i+1]===undefined||a[i+1].startsWith('--')?true:a[i+1])};
+const dir=opt('dir','a'),scene=String(opt('scene','180')),[W,H]=opt('size','390x844').split('x').map(Number),step=+opt('step',200);
+const secs=+opt('secs',{180:9,balle:9,tete:7,win:12}[scene]),root=path.join(__dirname,'../public');
+const name=opt('out',`${dir}-${scene}-${W}x${H}${opt('quick')?'-quick':''}${opt('rm')?'-rm':''}${opt('tap')?'-tap':''}`),out=path.join(path.resolve(String(opt('shots',path.join(__dirname,'../../shots')))),name);
+const T={html:'text/html',js:'text/javascript',woff2:'font/woff2',png:'image/png',webmanifest:'application/json'};
+(async()=>{
+ fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+ const srv=http.createServer((q,r)=>{let p=path.normalize(decodeURIComponent(q.url.split(/[?#]/)[0]));if(p.endsWith('/'))p+='index.html';const f=path.join(root,p);
+  if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'text/plain','cache-control':'no-store'});r.end(fs.readFileSync(f))}).listen(0,'127.0.0.1');
+ await new Promise(r=>srv.on('listening',r));
+ const b=await webkit.launch(),c=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:opt('rm')?'reduce':'no-preference',recordVideo:{dir:out,size:{width:W,height:H}}});
+ const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push('pageerror '+e.message));p.on('console',m=>m.type()==='error'&&!/404/.test(m.text())&&errs.push(m.text()));
+ await p.goto(`http://127.0.0.1:${srv.address().port}/proto/#${dir}`);await p.evaluate(()=>document.fonts.ready);
+ const info=await p.evaluate(({quick,names})=>{
+  document.getElementById('sndBtn').click();
+  if(quick)document.getElementById('pQuick').click();
+  const run=Kit.run,log=window.__log=[];let t0=0,k='';
+  Kit.run=(fn,init,done)=>{t0=performance.now();k=Object.entries(PACKS[PROTO.dir]).find(e=>e[1]===fn)?.[0]??'?';const me={k,start:Math.round(t0)};log.push(me);
+   if(names)init.names.forEach((_,i)=>init.names[i]=names[i]??init.names[i]);
+   return run(fn,init,()=>{me.doneAfter=Math.round(performance.now()-me.start);done?.()})};
+  const el=document.createElement('div');el.style.cssText='position:fixed;left:0;top:0;z-index:99;font:700 13px monospace;color:#0f0;background:#000;padding:1px 4px';document.body.appendChild(el);
+  const fr=window.__fr=[];let prev=0;const tick=n=>{if(prev)fr.push(n-prev);prev=n;el.textContent=t0?k+' '+Math.round(n-t0):'-';requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  return document.getElementById('sndBtn').getAttribute('aria-pressed')},{quick:!!opt('quick'),names:opt('names')?opt('names').split(','):null});
+ if(info!=='false')throw Error('sound not muted');
+ await p.evaluate(([d,s])=>PROTO.play(d,s),[dir,scene==='win'?'balle':scene]);
+ const t=Date.now();
+ if(scene==='win'){await p.waitForFunction(()=>__log.some(x=>x.k==='tense'),null,{timeout:9000});await p.waitForTimeout(2500);await p.click('#pPlant')}
+ if(opt('tap')){const k={180:'s180',balle:'tense',tete:'lead',win:'win'}[scene];await p.waitForFunction(k=>__log.some(x=>x.k===k),k);await p.waitForTimeout(+opt('tap'));await p.touchscreen.tap(W/2,H*.55)}
+ await p.waitForTimeout(Math.max(500,secs*1000-(Date.now()-t)));
+ const r=await p.evaluate(()=>({log:__log,frames:__fr.length,slow:__fr.filter(x=>x>34).length,worst:Math.round(Math.max(...__fr)),left:[...document.body.children].filter(e=>e.getAttribute('aria-hidden')==='true').length,darts:PROTO.state().darts.length}));
+ await c.close();await b.close();srv.close();
+ const v=path.join(out,fs.readdirSync(out).find(f=>f.endsWith('.webm'))),mp=path.join(out,'scene.mp4');
+ execFileSync('ffmpeg',['-v','error','-y','-i',v,'-c:v','libx264','-crf','16','-pix_fmt','yuv420p','-vf','crop=trunc(iw/2)*2:trunc(ih/2)*2',mp]);
+ const dur=+execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',mp]);
+ const from=opt('from')?+opt('from')/1000:Math.max(0,dur-secs-.3),to=opt('to')?+opt('to')/1000:dur,cols=W>H?4:8,rows=W>H?6:3;
+ execFileSync('ffmpeg',['-v','error','-y','-ss',String(from),'-to',String(to),'-i',mp,'-vf',`fps=${1000/step},scale=${W>H?480:240}:-2,tile=${cols}x${rows}:padding=4`,path.join(out,'sheet-%d.png')]);
+ console.log(JSON.stringify({out,videoSeconds:dur,errors:errs,...r},null,1));console.log(fs.readdirSync(out).join(' '));
+})().catch(e=>{console.error('KO',e.message.slice(0,600));process.exit(1)});

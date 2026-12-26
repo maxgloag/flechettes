@@ -102,7 +102,7 @@ function makeSnd(cx) {
 
 // Runs one scene. init comes from the page (see sceneInit); onDone runs after cx.done(ms) has cleaned up, never after stop().
 Kit.run = (fn, init, onDone) => {
-  const undo = [], timers = new Set(), t0 = performance.now(), saved = new Map();
+  const undo = [], timers = new Set(), t0 = performance.now(), saved = new Map(), texts = new Map();
   let live = true, doneId = 0, buzz = false;
   const cx = {
     ...init,
@@ -118,6 +118,18 @@ Kit.run = (fn, init, onDone) => {
       el.style.cssText = `position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:${o.z ?? 20};${o.css ?? ''}`;
       if (o.cls) el.className = o.cls; if (o.html) el.innerHTML = o.html;   // html: escape player names
       el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); undo.push(() => el.remove()); return el;
+    },
+    // Full-screen layer for the two peaks (180, win): it hides the board, so one touch closes the scene and counts no dart.
+    // Listens to click, not pointerdown: closing earlier would let the same touch fall through to the board.
+    summit(o = {}) {
+      const el = cx.layer(o); el.style.pointerEvents = 'auto'; el.style.touchAction = 'manipulation';
+      el.addEventListener('click', e => { e.stopPropagation(); cx.done(0); }); return el;
+    },
+    // Replaces the text of an element of the page, put back when the scene ends
+    text(el, s) {
+      if (!live || !el) return;
+      if (!texts.has(el)) { const old = el.textContent; texts.set(el, old); undo.push(() => { el.textContent = old; }); }
+      el.textContent = s;
     },
     // Full-screen 2D canvas, cleared each frame unless {clear:false}; draw(g, t, dt) with t in ms since scene start, CSS px.
     // draw returning false puts the loop to rest (no more frames, the last one stays on screen: draw nothing to leave it blank);
