@@ -698,8 +698,8 @@ function hit(cx) {
   const tm = real && (G.disc || Fmax(4, true) > Fmax(4, false)), lane = real && !tm && !G.disc;   // tm: the dart stands on the top edge; lane: at the bottom left
   const F4 = Fmax(4, tm);
   let F = Math.max(18, L === 4 ? F4 : Math.min(Wref * K.tw / r2, F4 * K.wr)); if (L === 3) F = Math.min(F, Math.max(18, Fmax(3, tm)));
-  // forces 3 and 2 stay smaller than the force 4 of the other pack (C's force 4 total is .25 to .38 of its zone high): the weight of a force is the same whoever plays it
-  if (L === 3) F = Math.min(F, .2 * zone.h / CAP); else if (L === 2) F = Math.min(F, .15 * zone.h / CAP);
+  // force 3 fills its plate, yet stays about the size of the force 4 total of the other pack
+  if (L === 3) F = Math.min(F, .37 * zone.h / CAP);
   let Wp, Hp = HK(L) * F;
   if (L === 4) Wp = Wref;
   else if (L === 3) { Wp = lane ? Wref * .98 : Math.min(Wref * .96, Math.max(Wref * .74, F * rr / .72)); if (lane) for (let w = Wref * .66; w <= Wref * .98; w += 3) if (laneF(w, ds(3)) >= F) { Wp = w; break; } }

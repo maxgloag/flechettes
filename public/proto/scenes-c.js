@@ -776,7 +776,7 @@ function lead(cx) {
 const HL = {
   1: {share: .30, f0: 1,   at: 0,   out: 70,  step: 30, amp: .10, hcap: .12},
   2: {share: .34, f0: .86, at: 0,   out: 140, step: 34, amp: .11, hcap: .36},
-  3: {share: .52, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .42},
+  3: {share: .52, f0: .74, at: 240, out: 170, step: 40, amp: .12, hcap: .52},
   4: {share: .94, f0: .56, at: 340, out: 190, step: 46, amp: .13, hcap: .66}
 };
 const BEZ = INK, DG = '0123456789';
