@@ -109,7 +109,6 @@ const mug = (g, o = {}) => {
     g.moveTo(-36.5, fy + 30 * sl - 3); g.lineTo(36.5, fy - 30 * sl - 3); g.lineTo(36.5, fy - 30 * sl + 11); g.lineTo(-36.5, fy + 30 * sl + 11); g.closePath(); g.fill();   // joins the bumps, never pokes out of them
     // drip
     g.beginPath(); g.moveTo(-36, fy + 6); g.lineTo(-31, fy + 6); g.lineTo(-31, fy + 26); g.arc(-33.5, fy + 26, 2.5, 0, Math.PI); g.lineTo(-36, fy + 6); g.fill();
-    if (over > 0.01) { g.fillStyle = FOAM; g.beginPath(); g.roundRect(-39.5, fy + 4, 9.5, 22 + 56 * over, 4.7); g.fill(); g.beginPath(); g.roundRect(29.5, fy + 8, 9.5, 14 + 40 * over, 4.7); g.fill(); g.fillStyle = FOAM_S; g.fillRect(-33.2, fy + 8, 3, 14 + 56 * over); g.fillRect(35.2, fy + 10, 3, 10 + 40 * over); }
     g.restore();
   }
   // a drop of foam that jumps
@@ -228,11 +227,11 @@ const makeStamp = (g, text, col, Wmax, Hmax, sub = '') => {
 };
 
 const layout180 = (W, Hh, land) => {
-  const wh = land ? Hh * .84 : Hh * .335;
+  const wh = land ? Hh * .84 : Hh * .44;
   return land
   ? {win: {w: wh * FR.w / FR.h, h: wh, x: W * .235, y: Hh * .5, rot: -2 * RAD}, title: {x: W * .5, y: Hh * .07}, stamp: {x: W * .735, y: Hh * .365, w: W * .45, hmax: Hh * .46, rot: -4 * RAD}, lab: {x: W * .5, y: Hh * .67, s: Hh * .062},
      band: {x0: W * .5, x1: W * .965, y: Hh * .79, h: Hh * .17}, vic: {x: W * .735, y: Hh * .945, w: W * .46, s: Hh * .065}}
-  : {win: {w: wh * FR.w / FR.h, h: wh, x: W * .3, y: Hh * .215, rot: -2.6 * RAD}, title: {x: W * .6, y: Hh * .075}, stamp: {x: W * .5, y: Hh * .553, w: W * .95, hmax: Hh * .255, rot: -3.5 * RAD}, lab: {x: W * .06, y: Hh * .715, s: Hh * .046},
+  : {win: {w: wh * FR.w / FR.h, h: wh, x: W * .31, y: Hh * .275, rot: -2.6 * RAD}, title: {x: W * .62, y: Hh * .075}, stamp: {x: W * .5, y: Hh * .575, w: W * .95, hmax: Hh * .255, rot: -3.5 * RAD}, lab: {x: W * .06, y: Hh * .715, s: Hh * .046},
      band: {x0: W * .04, x1: W * .96, y: Hh * .805, h: Hh * .12}, vic: {x: W * .5, y: Hh * .925, w: W * .9, s: Hh * .055}};
 };
 
@@ -377,7 +376,7 @@ function win(cx) {
     if (t >= END) { if (!m && shown !== fin) setRem(fin); return false; }
     if (t < 200) return;                                              // the real board, the dart sticks
     if (!G) {
-      const u = Hh / 730, hm = Hh * (land ? .3 : .25), ms = hm / 100, yP = Hh * (land ? .37 : .5);
+      const u = Hh / 730, hm = Hh * (land ? (FL === 3 ? .26 : .3) : .25), ms = hm / 100, yP = Hh * (land ? .37 : .5);
       // the dart is as long as DL; its stand is far enough from the mug that it can lean 25 degrees towards it with a real gap left
       const DL = Hh * (land ? .34 : .29), ds = DL / 180, LEAN = .44, SLUMP = -.25, hopH = Math.max(30, Hh * .045);
       const D = land ? W * (Lc >= 2 ? .4 : .6) : W * (Lc >= 2 ? 1.05 : 1.3), dOff = ms * 36 + 16 * u + DL * Math.sin(LEAN) + 14 * u;
@@ -386,28 +385,45 @@ function win(cx) {
       G = {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY: yP + 20 * u, ds, DL, LEAN, SLUMP, hopH};
       G.dolly = Math.max(0, SPREAD - (W / 2 - dOff - ofs));   // how far the camera slides left so that the dart can fall in the frame
       G.seatS = seats.map(i => fit(g, String(names[i]).toUpperCase(), Math.min(D * .84, W * .7), P * .3 / CAP));
-      // texts on the panel, top to bottom: call, name (on a band at force 1), "gagne la manche", the line. Force 3 keeps a strip free under the counter for the foam tongue.
-      const tongue = FL === 3 ? Math.max(40 * u, P * (land ? .26 : .24)) : 0, avail = P - tongue - 17 * u - 6 * u, nm = String(names[who]).toUpperCase();
-      const nl = bigName(g, nm, land ? W * .44 : W * .92, land ? avail * .84 : avail * .4), base = {cs: fit(g, call, land ? W * .34 : W * .62, avail * (land ? .2 : .125)), ns: nl.size, s1: fit(g, 'GAGNE LA MANCHE', land ? W * .4 : W * .92, avail * (land ? .24 : .12)), s2: fline ? fit(g, fline, land ? W * .4 : W * .9, avail * (land ? .17 : .1), 800) : 0};
-      const tot = k => { const ns = base.ns * k, hn = nl.lines.length * ns * CAP + (nl.lines.length - 1) * ns * .14, pad = FL === 1 ? ns * .1 : 0, gp = avail * .035, hc = base.cs * k * CAP, h1 = base.s1 * k * CAP, h2 = base.s2 * k * CAP;
-        return {hc, hn, pad, hb: hn + 2 * pad, h1, h2, gp, T: land ? Math.max(hn + 2 * pad, hc + gp + h1 + (fline ? gp * .75 + h2 : 0)) : hc + gp + hn + 2 * pad + gp * .85 + h1 + (fline ? gp * .75 + h2 : 0)}; };
-      let k = 1; for (let i = 0; i < 3; i++) k = Math.min(1, k * avail / tot(k).T);
-      const q = tot(k), y0 = panelTop + tongue + (avail - q.T) / 2 + 3 * u;
+      // texts on the panel, top to bottom: call, name (on a band at force 1), "gagne la manche", the line. Force 3: the whole set has stepped up the screen (yP1), the front is taller,
+      // the name is the biggest of the three victories, and a strip under the counter stays free for the short drips of foam.
+      const yP1 = FL === 3 ? Hh * (land ? .32 : .4) : yP, pT = FL === 3 ? yP1 + 52 * u : panelTop, PP = Hh - pT, nm = String(names[who]).toUpperCase();
+      G.yP1 = yP1; G.dripMax = 60 * clamp(u / .9, .5, 1);
+      const tongue = FL === 3 ? Math.max(0, G.dripMax - 22 * u + 8) : 0;
+      const sizeOf = (lines, maxW, maxH) => Math.min(...lines.map(l => fit(g, l, maxW, 9999)), maxH / (CAP * lines.length + (lines.length - 1) * .14));
+      const mk = (Pv, tg, forced, wide) => {
+        const avail = Pv - tg - 17 * u - 6 * u, maxW = land ? W * (wide ? .48 : .44) : W * (wide ? .96 : .92), maxH = land ? avail * .84 : avail * .4;
+        const nl = forced ? {lines: forced, size: sizeOf(forced, maxW, maxH)} : bigName(g, nm, maxW, maxH);
+        const base = {cs: fit(g, call, land ? W * .34 : W * .62, avail * (land ? .2 : .125)), ns: nl.size, s1: fit(g, 'GAGNE LA MANCHE', land ? W * .4 : W * .92, avail * (land ? .24 : .12)), s2: fline ? fit(g, fline, land ? W * .4 : W * .9, avail * (land ? .17 : .1), 800) : 0};
+        const tot = (k, kn = k) => { const ns = base.ns * kn, hn = nl.lines.length * ns * CAP + (nl.lines.length - 1) * ns * .14, pad = FL === 1 ? ns * .1 : 0, gp = avail * .035, hc = base.cs * k * CAP, h1 = base.s1 * k * CAP, h2 = base.s2 * k * CAP;
+          return {hc, hn, pad, hb: hn + 2 * pad, h1, h2, gp, T: land ? Math.max(hn + 2 * pad, hc + gp + h1 + (fline ? gp * .75 + h2 : 0)) : hc + gp + hn + 2 * pad + gp * .85 + h1 + (fline ? gp * .75 + h2 : 0)}; };
+        let k = 1; for (let i = 0; i < 3; i++) k = Math.min(1, k * avail / tot(k).T);
+        return {avail, nl, base, tot, k, maxW};
+      };
+      let pl = mk(PP, tongue);
+      if (FL === 3) {   // the name of the third victory is at least 18% above the second's (same lines): the rest of the stack gives way
+        const p2 = mk(Hh - (yP + 52 * u), 0), ns2 = p2.nl.size * p2.k; pl = mk(PP, tongue, p2.nl.lines, true);
+        const want = Math.min(ns2 * 1.18, pl.nl.size), cur = pl.nl.size * pl.k;
+        if (cur < want) { pl.kn = want / pl.nl.size; let ko = pl.k; for (let i = 0; i < 6; i++) ko = Math.min(1, ko * pl.avail / pl.tot(ko, pl.kn).T); pl.k = ko; }
+      }
+      const k = pl.k, kn = pl.kn ?? k, nl = pl.nl, base = pl.base, q = pl.tot(k, kn), avail = pl.avail, y0 = pT + tongue + (avail - q.T) / 2 + 3 * u;
       let lay;
       if (land) {   // two columns: the name on the left (on its band at force 1), call / "gagne la manche" / line on the right; the middle stays free for the foam
-        const mid = panelTop + tongue + avail / 2 + 3 * u, rh = q.hc + q.gp + q.h1 + (fline ? q.gp * .75 + q.h2 : 0), r0 = mid - rh / 2;
+        const mid = pT + tongue + avail / 2 + 3 * u, rh = q.hc + q.gp + q.h1 + (fline ? q.gp * .75 + q.h2 : 0), r0 = mid - rh / 2;
         lay = {yc: r0 + q.hc / 2, yn: mid, y1: r0 + q.hc + q.gp + q.h1 / 2, y2: r0 + q.hc + q.gp + q.h1 + q.gp * .75 + q.h2 / 2, xN: W * .25, xR: W * .75, band: {y0: mid - q.hb / 2, h: q.hb, x1: W * .5}};
       } else {
         const yb = y0 + q.hc + q.gp;
         lay = {yc: y0 + q.hc / 2, yn: yb + q.pad + q.hn / 2, y1: yb + q.hb + q.gp * .85 + q.h1 / 2, xN: W / 2, xR: W / 2, band: {y0: yb, h: q.hb, x1: W}};
         lay.y2 = lay.y1 + q.h1 / 2 + q.gp * .75 + q.h2 / 2;
       }
-      G.lay = {...lay, lines: nl.lines, k, cs: base.cs * k, ns: nl.size * k, s1: base.s1 * k, s2: base.s2 * k, tongue, q};
+      G.lay = {...lay, lines: nl.lines, k, cs: base.cs * k, ns: base.ns * kn, s1: base.s1 * k, s2: base.s2 * k, tongue, q};
     }
     const {u, hm, ms, yP, D, dOff, X, XS, XL, XS0, camA, ofs, panelTop, P, baseY, ds, DL, LEAN, SLUMP, hopH} = G, LY = G.lay;
-    const col = FL === 3 && t >= T.clac, Pl = col ? tint : NIGHT, flipped = t >= T.flip, panelCol = FL === 2 ? flipped : false, tj = t - T.clac;
+    const col = FL === 3 && t >= T.clac, Pl = col ? tint : NIGHT, flipped = t >= T.flip, panelCol = FL === 2 ? flipped : false, tj = m ? t - T.clac : -1;
     // everything standing on the counter jumps when the mug stops (force 3): two bounces, damped
     const jmp = amp => tj < 0 || FL < 3 ? 0 : -amp * Math.abs(Math.sin(Math.PI * tj / 200)) * Math.exp(-tj / 170);
+    // the winner's mug and its coaster, from force 2: a short damped hop (force 2) or a big double bounce (force 3)
+    const jm2 = amp => tj < 0 || FL < 2 ? 0 : -amp * Math.abs(Math.sin(Math.PI * tj / (FL === 3 ? 200 : 260))) * Math.exp(-tj / (FL === 3 ? 170 : 130)), mugJ = jm2(FL === 3 ? 30 * u : 20 * u);
     // --- the mug: position, tilt, beer
     let mx, tilt = 0, slosh = 0, drop = 0, cam, over = 0;
     if (m) {
@@ -420,15 +436,18 @@ function win(cx) {
       if (t < T.stop) tilt = -.13 * eOut(prog(t, T.stop - 380, T.stop)) * (t >= T.on ? 1 : 0);
       else if (t < T.wave) tilt = rock(T.stop, .13);
       else if (t < T.clac) tilt = -.1 * eOut(prog(t, T.wave, T.wave + 330)) - (.04 + .03 * VI) * eIn(prog(t, T.clac - 130, T.clac));
-      else tilt = rock(T.clac, .1 + .06 * VI);
+      else tilt = rock(T.clac, [.11, .17, .3][FL - 1]);
       slosh = -1.8 * tilt;
       if (t >= T.stop + 330 && t < T.wave) slosh += .2 * smoothstep(prog(t, T.wave - 220, T.wave));   // the beer comes back forward, in a wave
       drop = FL < 3 ? prog(t, T.clac, T.clac + 440) : 0; over = FL === 3 ? prog(t, T.clac + 20, T.clac + 420) : 0;
     } else { mx = XL; cam = XL; }
     const camX = cam + ofs, sx = wx => W / 2 + (wx - camX);
+    // force 3: at the shock the whole set steps up the screen (the counter goes to 40% of the height), the front of the counter grows
+    const dyS = FL === 3 && t >= T.clac ? (G.yP1 - yP) * (m ? eB(prog(t, T.clac, T.clac + 150), 1.3) : 1) : 0;
     // --- set: night, shelf of bottles (far, slow), lamps, counter
     g.fillStyle = Pl.bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = Pl.wall; g.fillRect(0, 0, W, yP);
+    g.save(); g.translate(0, dyS);
+    g.fillStyle = Pl.wall; g.fillRect(0, -Hh, W, yP + Hh);
     const par = (k, off) => W / 2 + (off - camX * k);
     const shelfY = yP - Hh * .24, bj = jmp(15 * u);
     { const pitch = 52 * u + 6, k = .42, i0 = Math.floor((camX * k - W / 2 - 40) / pitch), i1 = Math.ceil((camX * k + W / 2 + 40) / pitch);
@@ -454,13 +473,12 @@ function win(cx) {
     // counter: top surface, lip, panel
     g.fillStyle = Pl.top; g.fillRect(0, yP, W, 34 * u); g.fillStyle = Pl.topEdge; g.fillRect(0, yP, W, 2.5 * u);
     g.fillStyle = Pl.lip; g.fillRect(0, yP + 34 * u, W, 18 * u); g.fillStyle = Pl.lipEdge; g.fillRect(0, yP + 34 * u, W, 3 * u);
-    g.fillStyle = panelCol ? pal.c : Pl.panel; g.fillRect(0, panelTop, W, Hh - panelTop);
-    if (!panelCol) { g.fillStyle = Pl.plank; const pl = 150 * u; for (let i = Math.floor((camX - W / 2) / pl); i <= Math.ceil((camX + W / 2) / pl); i++) g.fillRect(sx(i * pl), panelTop, 2 * u, P); }
-    g.fillStyle = Pl.foot; g.fillRect(0, Hh - 13 * u, W, 6 * u); g.fillStyle = Pl.footHi; g.fillRect(0, Hh - 13 * u, W, 2 * u);
+    g.fillStyle = panelCol ? pal.c : Pl.panel; g.fillRect(0, panelTop, W, Hh - panelTop - dyS);
+    if (!panelCol) { g.fillStyle = Pl.plank; const pl = 150 * u; for (let i = Math.floor((camX - W / 2) / pl); i <= Math.ceil((camX + W / 2) / pl); i++) g.fillRect(sx(i * pl), panelTop, 2 * u, P - dyS); }
+    g.fillStyle = Pl.foot; g.fillRect(0, Hh - 13 * u - dyS, W, 6 * u); g.fillStyle = Pl.footHi; g.fillRect(0, Hh - 13 * u - dyS, W, 2 * u);
     // seats: coaster, name on the panel (the names go when the winner's colour takes the panel, or when his name is announced)
-    const cj = jmp(7 * u);
     seats.forEach((pi, k) => {
-      const pc = cx.pal(pi), x = sx(X(k));
+      const pc = cx.pal(pi), x = sx(X(k)), cj = pi === who ? mugJ : jmp(7 * u);
       if (x < -300 || x > W + 300) return;
       g.fillStyle = darker(pc.c, .45); g.beginPath(); g.ellipse(x, baseY + 5 * u + cj, 98 * u, 14 * u, 0, 0, TAU); g.fill();
       g.fillStyle = pc.c; g.beginPath(); g.ellipse(x, baseY + cj, 98 * u, 14 * u, 0, 0, TAU); g.fill();
@@ -491,7 +509,7 @@ function win(cx) {
           hop += jmp(hopH * .9);
         } else {
           ang = lerp(ang, 0, prog(t, T.clac, T.clac + 160));
-          const q = prog(t, T.clac + 30, T.clac + 360); hop = -hopH * (.55 + .25 * VI) * 4 * q * (1 - q) + jmp(hopH * .6);
+          const q = prog(t, T.clac + 30, T.clac + 360); hop = (FL === 1 ? 0 : -hopH * (.55 + .25 * VI) * 4 * q * (1 - q)) + jmp(hopH * .6);
         }
       } else if (!isW) ang = pi === last ? .85 : .5;
       return {x: sx(x0), y: yP + 9 * u, ang, hop, col: isW && col ? PAPER : pc.c};
@@ -500,20 +518,25 @@ function win(cx) {
       g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(d.x + 8 * u, d.y + 3 * u, 16 * u, 4 * u, 0, 0, TAU); g.fill();
       dart(g, d.col, {x: d.x, y: d.y + d.hop, s: ds, rot: -90 * RAD + d.ang});
     });
-    // --- force 3: the foam spills over, a puddle on the counter and a clean tongue down the front. It never reaches the texts (they start under it).
+    // --- force 3: the foam goes over the rim of the glass (see mug), a skin of foam on the front edge of the counter and three or four short rounded drips, cream in two tones, run down the front.
+    // They start under the mug, stay short (60 px at most) and never reach the texts (those start under them).
     const mxS = sx(mx);
     if (FL === 3 && t > T.clac + 20) {
-      const o1 = m ? eOut(prog(t, T.clac + 40, T.clac + 300)) : 1, o2 = m ? eOut5(prog(t, T.clac + 120, T.clac + 700)) : 1, tx = mxS - 26 * ms, topY = yP + 24 * u, w0 = 19 * ms + 3 * u, w1 = 11 * ms + 2 * u, yEnd = topY + ((panelTop - topY) + LY.tongue * .9) * o2;
-      g.fillStyle = FOAM_S; g.beginPath(); g.ellipse(tx + 4 * u, baseY + 11 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
-      g.fillStyle = FOAM; g.beginPath(); g.ellipse(tx, baseY + 8 * u, 44 * ms * o1, 8 * u * o1, 0, 0, TAU); g.fill();
-      if (yEnd - topY > w1 * 2) {
-        const path = () => { g.beginPath(); g.moveTo(tx - w0, topY); g.lineTo(tx + w0, topY); g.lineTo(tx + w1, yEnd - w1); g.arc(tx, yEnd - w1, w1, 0, Math.PI); g.closePath(); };
-        path(); g.fillStyle = FOAM; g.fill(); g.save(); path(); g.clip(); g.fillStyle = FOAM_S; g.beginPath(); g.moveTo(tx + w0 * .35, topY); g.lineTo(tx + w0 + 2, topY); g.lineTo(tx + w1 + 2, yEnd); g.lineTo(tx + w1 * .3, yEnd); g.closePath(); g.fill(); g.restore();
-      }
+      const o1 = m ? eOut(prog(t, T.clac + 40, T.clac + 260)) : 1, sw = 92 * ms * o1, sy0 = yP + 28 * u, sh = 9 * u, WD = [10, 12.5, 9, 11.5].map(v => v * ms), DR = [.55, 1, .4, .78], DX = [-.36, -.12, .15, .39];
+      g.fillStyle = FOAM_S; g.beginPath(); g.roundRect(mxS - 4 * ms - sw / 2 + 2 * u, sy0 + 2 * u, sw, sh, sh / 2); g.fill();
+      g.fillStyle = FOAM; g.beginPath(); g.roundRect(mxS - 4 * ms - sw / 2, sy0, sw, sh, sh / 2); g.fill();
+      DR.forEach((f, i) => {
+        const wd = WD[i], len = (G.dripMax - wd * .5) * f * (m ? eOut5(prog(t, T.clac + 110 + i * 50, T.clac + 520 + i * 50)) : 1), x = mxS - 4 * ms + DX[i] * 92 * ms, y0 = yP + 31 * u;
+        if (len < 2) return;
+        const shape = () => { g.beginPath(); g.roundRect(x - wd / 2, y0, wd, len + wd * .5, wd / 2); };
+        g.fillStyle = FOAM; shape(); g.fill();
+        g.save(); shape(); g.clip(); g.fillStyle = FOAM_S; g.fillRect(x + wd * .12, y0, wd, len + wd); g.restore();
+      });
     }
     // the mug
-    g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(mxS + 24 * u, baseY + 6 * u, 84 * u, 9 * u, 0, 0, TAU); g.fill();
-    mug(g, {x: mxS, y: baseY, s: ms, tilt, slosh, drop, over});
+    g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(mxS + 24 * u, baseY + 6 * u + mugJ, 84 * u, 9 * u, 0, 0, TAU); g.fill();
+    mug(g, {x: mxS, y: baseY + mugJ, s: ms, tilt, slosh, drop, over});
+    g.restore();
     // --- the colour takes the panel, the name is stamped on it
     if (flipped) {
       const q = t - T.flip, a = m ? 1 : prog(q, 0, 150), sc = m ? lerp(1.15, 1, eOut5(prog(q, 0, 140))) : 1;
@@ -575,7 +598,7 @@ function tense(cx) {
   const NS = n => cx.svgEl(n);
   const ov = cx.add(svg, NS('g')); ov.setAttribute('pointer-events', 'none');
   const cid = 'bf' + Math.round(Math.random() * 1e6), cp = NS('clipPath'); cp.id = cid; cp.appendChild(cx.svgEl('circle', {r: RIM})); ov.appendChild(cp);
-  const sheet = cx.svgEl('path', {fill: '#04060a', 'fill-rule': 'evenodd'}), beam = cx.svgEl('path', {fill: '#f6f7f9', 'fill-opacity': .22, 'clip-path': `url(#${cid})`});
+  const sheet = cx.svgEl('path', {fill: '#04060a', 'fill-rule': 'evenodd'}), beam = cx.svgEl('path', {fill: '#f6f7f9', 'fill-opacity': .36, stroke: '#f6f7f9', 'stroke-opacity': .6, 'stroke-width': 1.4 / u, 'stroke-linejoin': 'round', 'clip-path': `url(#${cid})`});
   const ring = cx.svgEl('circle', {fill: 'none', stroke: '#f6f7f9', 'stroke-opacity': .9, 'stroke-width': 1.7 / u});
   const lab = cx.svgEl('g'); lab.setAttribute('clip-path', 'none');
   const mkT = (fill, ox, oy, stroke) => { const e = cx.svgEl('text', {x: L.x + ox, y: L.y + oy, 'text-anchor': 'middle', 'dominant-baseline': 'central'}); e.style.font = `800 ${size}px ${FONT}`; e.style.fill = fill; if (stroke) { e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', size * .1); e.setAttribute('stroke-linejoin', 'round'); } e.textContent = label; return e; };
@@ -587,9 +610,9 @@ function tense(cx) {
     sheet.setAttribute('d', circ(0, 0, RIM) + (rr > .5 ? circ(S.x, S.y, rr) : '')); sheet.setAttribute('fill-opacity', dark);
     ring.setAttribute('cx', S.x); ring.setAttribute('cy', S.y); ring.setAttribute('r', rr); ring.setAttribute('stroke-opacity', .9 * show * (dark > .3 ? 1 : 0));
     // the beam: flat, from the lamp to the near side of the disc, so the hole stays clean
-    const vx = apex.x - S.x, vy = apex.y - S.y, d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d, c = clamp(rr / d, 0, .98), sn = Math.sqrt(1 - c * c); const w0 = 16, nx = -uy * w0, ny = ux * w0; let dstr = `M${apex.x + nx} ${apex.y + ny}`;
+    const vx = apex.x - S.x, vy = apex.y - S.y, d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d, c = clamp(rr / d, 0, .98), sn = Math.sqrt(1 - c * c); const w0 = 20, nx = -uy * w0, ny = ux * w0; let dstr = `M${apex.x + nx} ${apex.y + ny}`;
     const th = Math.acos(c); for (let j = 0; j <= 10; j++) { const a = th - 2 * th * j / 10, ca = Math.cos(a), sa = Math.sin(a); dstr += `L${S.x + rr * (ca * ux - sa * uy)} ${S.y + rr * (ca * uy + sa * ux)}`; }
-    beam.setAttribute('d', dstr + `L${apex.x - nx} ${apex.y - ny}Z`); beam.setAttribute('fill-opacity', .22 * dark / VEIL * (show > .5 ? 1 : 0));
+    beam.setAttribute('d', dstr + `L${apex.x - nx} ${apex.y - ny}Z`); beam.setAttribute('fill-opacity', .36 * dark / VEIL * (show > .5 ? 1 : 0)); beam.setAttribute('stroke-opacity', .6 * dark / VEIL * (show > .5 ? 1 : 0));
     const la = m ? eOut(prog(t, LOCK - 10, LOCK + 120)) : prog(t, 0, 200), sc = m ? lerp(1.18, 1, eOut5(prog(t, LOCK - 10, LOCK + 140))) : 1;
     lab.setAttribute('opacity', la); lab.setAttribute('transform', `translate(${L.x} ${L.y}) scale(${sc}) translate(${-L.x} ${-L.y})`);
   };
@@ -756,7 +779,7 @@ const stageOf = cx => {
   const S = {x: x0, y: y0, w: x1 - x0, h: y1 - y0}, P = vis && cx.x != null ? cx.toScreen(cx.x, cx.y) : {x: S.x + S.w / 2, y: S.y + S.h / 2};
   const real = vis && cx.darts.some(d => Math.abs(d.x - cx.x) < .5 && Math.abs(d.y - cx.y) < .5);
   const others = vis ? cx.darts.filter(d => Math.abs(d.x - cx.x) >= .5 || Math.abs(d.y - cx.y) >= .5).map(d => cx.toScreen(d.x, d.y)) : [];
-  const padR = Math.max(12, 12 * u + 6), DB = real ? {x0: P.x - 8, x1: P.x + 52 * u + 4, y0: P.y - 66 * u - 4, y1: P.y + 8} : {x0: P.x - 10, x1: P.x + 10, y0: P.y - 10, y1: P.y + 10};
+  const padR = cx.n === 25 && cx.m === 2 ? 9 * u + 4 : Math.max(12, 12 * u + 6), DB = real ? {x0: P.x - 8, x1: P.x + 52 * u + 4, y0: P.y - 66 * u - 4, y1: P.y + 8} : {x0: P.x - 10, x1: P.x + 10, y0: P.y - 10, y1: P.y + 10};
   return {W, H, Hh, land, M, vis, u, c0, S, P, real, others, padR, DB};
 };
 // the four free zones around the touched point: below, above, left, right of it (the dart that sticks out is left alone)
@@ -775,7 +798,8 @@ const unitBox = (offs, shape, th = .06) => {
 };
 // where the mats lie when they land (a crooked pile), and, from force 3 on, where the fan ends up [dx, dy, deg] relative to the last mat
 const STK = {2: [[-.09, -.05, -8], [0, 0, 3.5]], 3: [[-.1, -.06, -8], [.07, .06, 6], [0, 0, -3.5]]};
-const FAN = {3: {2: [[-.21, -.03, -14], [0, 0, 3]], 3: [[-.2, 0, -14], [.2, .04, 12], [0, 0, 3]]}, 4: {2: [[-.3, -.05, -17], [0, 0, 3]], 3: [[-.27, 0, -16], [.27, .05, 14], [0, 0, -3]]}};
+// force 3 opens only a hair (the edge, the filet and a rim of paper show, never a piece of a number); force 4 opens wider, the mats underneath have turned to their backs
+const FAN = {3: {2: [[-.06, -.035, -8], [0, 0, 3]], 3: [[-.07, -.03, -8], [.07, .035, 7], [0, 0, -3]]}, 4: {2: [[-.27, 0, -16], [0, 0, 3]], 3: [[-.19, 0, -14], [.19, .02, 12], [0, 0, -3]]}};
 const eB = (p, o = 1.4) => 1 + (o + 1) * (p - 1) ** 3 + o * (p - 1) ** 2;
 const MG = document.createElement('canvas').getContext('2d');
 const twm = (s, size, w = 800) => { MG.font = `${w} ${size}px ${FONT}`; return MG.measureText(s).width; };
@@ -785,7 +809,7 @@ function hit(cx) {
   const L = cx.force.level, tot = cx.total.map(String), n = tot.length, m = !cx.rm, len = Kit.DUR[L], pal = cx.pal(cx.who), shape = cx.m === 3 ? 'square' : 'round', V = L <= 2 && cx.variant === 1 ? 1 : 0;
   const E = stageOf(cx), {S, P, W, Hh, land, u, c0, others, padR, DB} = E, line = cx.line ? String(cx.line) : '';
   const tm = [0, V ? {A: 110, gap: 80, ft: 200, ex: 130} : {A: 70, gap: 95, ft: 95, ex: 135}, V ? {A: 100, gap: 140, ft: 200, ex: 160} : {A: 90, gap: 150, ft: 150, ex: 160}, {A: 100, gap: 210, ft: 140, ex: 170}, {A: 120, gap: 280, ft: 130, ex: 170}][L];
-  const ts = cx.strike(n, L, {at: tm.A, gap: tm.gap}), widest = Math.max(...tot.map(s => twm(s, 100))) / 100, rho = shape === 'round' ? .77 : .82, capH = shape === 'round' ? .58 : .6;
+  const ts = cx.strike(n, L, {at: tm.A, gap: tm.gap}), widest = Math.max(...tot.map(s => twm(s, 100))) / 100, rho = shape === 'round' ? .82 : .92, capH = shape === 'round' ? .6 : .66;
   const kW = clamp(Math.min(S.w, 372) / 372, .8, 1), fontOf = D => Math.min(rho * D / widest, capH * D / CAP);
   const tagF = D => L >= 3 ? clamp(D * .15, 20, 36) : L === 2 ? 19 : 16;
   // the strip of card with the line (and, from force 3, the gloss): size
@@ -879,6 +903,8 @@ function hit(cx) {
       const tau = t - ts[k]; sc = 1 + REB * Math.exp(-tau / 38);
       for (let j = k + 1; j < n; j++) { const tj = t - ts[j]; if (tj > 0 && L <= 3) sc *= 1 - .03 * Math.exp(-tj / 45); }
       const z = hopZ(k, t); lift += 1.25 * z; sc += .2 * z; if (z > 0) { r += (k % 2 ? -1 : 1) * .1 * z; y -= D * .2 * z; }
+      // force 4: the first jump after it has landed turns the mat over, it comes down on its back (cream, small mug); the next jumps leave it so
+      if (L === 4 && !last) { const q = prog(t, ts[k + 1], ts[k + 1] + 240); if (q > 0) { const th2 = Math.PI * eIO(q); sy = Math.cos(th2); face = th2 < Math.PI / 2 ? fa : 'back'; } }
     }
     return {x, y, r, sc, sy, lift, face};
   };
