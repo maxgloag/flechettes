@@ -1,5 +1,5 @@
 // Throwaway, removed with public/proto before merge. Records one prototype scene in headless WebKit (iPhone engine), sound off, and builds contact sheets.
-// node rec.js --dir a --scene 180|balle|tete|win [--size 390x844] [--quick] [--rm] [--tap ms] [--secs n] [--step ms] [--from ms] [--to ms] [--names Tom,Léa] [--out name] [--shots folder, default: next to the clone]
+// node rec.js --dir a --scene 180|balle|tete|win [--size 390x844] [--quick] [--rm] [--tap ms] [--secs n] [--step ms] [--from ms] [--to ms] [--names Tom,Léa (up to 4: the scene then gets 3 or 4 players; the page's rows stay at 2)] [--solo (with --names Tom: one player)] [--sub 'old=>new' (replace a string in the scenes-*.js files as served: throwaway tests)] [--who n (180 only: the player who makes it, to test the colours)] [--out name] [--shots folder, default: next to the clone]
 // "win" = balle, then the winning dart is planted 2.5 s after match point starts. The green clock = ms since the current scene started.
 const fs=require('fs'),path=require('path'),http=require('http'),{execFileSync}=require('child_process');
 const {webkit}=require(path.join(process.env.HOME,'.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
@@ -11,21 +11,22 @@ const T={html:'text/html',js:'text/javascript',woff2:'font/woff2',png:'image/png
 (async()=>{
  fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
  const srv=http.createServer((q,r)=>{let p=path.normalize(decodeURIComponent(q.url.split(/[?#]/)[0]));if(p.endsWith('/'))p+='index.html';const f=path.join(root,p);
-  if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'text/plain','cache-control':'no-store'});r.end(fs.readFileSync(f))}).listen(0,'127.0.0.1');
+  if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'text/plain','cache-control':'no-store'});let body=fs.readFileSync(f);if(opt('sub')&&/scenes-[abc]\.js$/.test(f)){const [x,y]=String(opt('sub')).split('=>');body=Buffer.from(body.toString().split(x).join(y))}r.end(body)}).listen(0,'127.0.0.1');
  await new Promise(r=>srv.on('listening',r));
  const b=await webkit.launch(),c=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:opt('rm')?'reduce':'no-preference',recordVideo:{dir:out,size:{width:W,height:H}}});
  const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push('pageerror '+e.message));p.on('console',m=>m.type()==='error'&&!/404/.test(m.text())&&errs.push(m.text()));
  await p.goto(`http://127.0.0.1:${srv.address().port}/proto/#${dir}`);await p.evaluate(()=>document.fonts.ready);
- const info=await p.evaluate(({quick,names})=>{
+ const info=await p.evaluate(({quick,names,solo,who})=>{
   document.getElementById('sndBtn').click();
   if(quick)document.getElementById('pQuick').click();
-  const run=Kit.run,log=window.__log=[];let t0=0,k='';
+  const scene180=k=>k==='s180',run=Kit.run,log=window.__log=[];let t0=0,k='';
   Kit.run=(fn,init,done)=>{t0=performance.now();k=Object.entries(PACKS[PROTO.dir]).find(e=>e[1]===fn)?.[0]??'?';const me={k,start:Math.round(t0)};log.push(me);
-   if(names)init.names.forEach((_,i)=>init.names[i]=names[i]??init.names[i]);
+   if(names){names.forEach((n,i)=>{init.names[i]=n;init.scores.before[i]??=60+47*i;init.scores.after[i]??=60+47*i});if(solo){init.names.length=init.scores.before.length=init.scores.after.length=1}}
+   if(who!=null&&scene180(k))init.who=who;
    return run(fn,init,()=>{me.doneAfter=Math.round(performance.now()-me.start);done?.()})};
   const el=document.createElement('div');el.style.cssText='position:fixed;left:0;top:0;z-index:99;font:700 13px monospace;color:#0f0;background:#000;padding:1px 4px';document.body.appendChild(el);
   const fr=window.__fr=[];let prev=0;const tick=n=>{if(prev)fr.push(n-prev);prev=n;el.textContent=t0?k+' '+Math.round(n-t0):'-';requestAnimationFrame(tick)};requestAnimationFrame(tick);
-  return document.getElementById('sndBtn').getAttribute('aria-pressed')},{quick:!!opt('quick'),names:opt('names')?opt('names').split(','):null});
+  return document.getElementById('sndBtn').getAttribute('aria-pressed')},{quick:!!opt('quick'),names:opt('names')?opt('names').split(','):null,solo:!!opt('solo'),who:opt('who')!==undefined?+opt('who'):null});
  if(info!=='false')throw Error('sound not muted');
  await p.evaluate(([d,s])=>PROTO.play(d,s),[dir,scene==='win'?'balle':scene]);
  const t=Date.now();
