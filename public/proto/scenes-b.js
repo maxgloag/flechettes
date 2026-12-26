@@ -546,7 +546,7 @@ function tense(cx) {
   const sd = cx.snd;
   if (m) { sd.noise({at: 40, dur: 200, f: 600, to: 200, q: 1, type: 'lowpass', vol: .1}); sd.noise({at: LOCK - 20, dur: 55, f: 1800, q: 2.5, vol: .3}); sd.tone({at: LOCK - 20, f: 230, to: 90, dur: 130, vol: .34}); sd.tone({at: LOCK - 10, f: 1760, dur: 80, type: 'triangle', vol: .08}); }
   else sd.tone({f: 880, dur: 120, type: 'triangle', vol: .12});
-  cx.say(`Balle de manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${bull ? 'bull' : f.n}`); cx.vibrate(18);
+  cx.say(`Pour la manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${bull ? 'bull' : f.n}`); cx.vibrate(18);
   // our own clock, stopped by cx.stop: one last frame and it rests
   const t0 = performance.now(), end = LOCK + (m ? 400 : 260);
   const tick = () => { if (!cx.live) return; const t = performance.now() - t0; draw(Math.min(t, end)); if (t < end) requestAnimationFrame(tick); };

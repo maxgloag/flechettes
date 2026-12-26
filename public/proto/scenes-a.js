@@ -342,7 +342,7 @@ function tense(cx) {
   // one click when it lands, then nothing moves
   const at = m ? 400 : 0;
   cx.snd.noise({at, dur: 60, f: 1700, q: 2, vol: .3}); cx.snd.tone({at, f: 230, to: 90, dur: 130, vol: .35}); cx.snd.tone({at: at + 10, f: 1760, dur: 70, type: 'triangle', vol: .08});
-  cx.say(`Balle de manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`); cx.vibrate(18);
+  cx.say(`Pour la manche : ${['', '', 'double ', 'triple '][f.m] ?? ''}${f.n === 25 ? 'bull' : f.n}`); cx.vibrate(18);
 }
 
 // ---------- lead: the rim becomes a track; the new leader overtakes the old one, then fills the whole rim ----------

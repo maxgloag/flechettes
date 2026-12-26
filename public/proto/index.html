@@ -929,7 +929,7 @@ function play(d, id) {
   (quick ? [...c.cur, ...c.go] : c.go).forEach((x, i) => pt.push(setTimeout(() => addDart(pos(x[0], x[1]), true), quick ? 400 + i * 250 : 700 + i * 900)));
 }
 // The bar: directions (name of the pack), scenes, and the "plant the winning dart" button while a match point waits
-const SCENES = [['180', '180'], ['balle', 'Balle de manche'], ['tete', 'Passe en tête']];
+const SCENES = [['180', '180'], ['balle', 'Pour la manche'], ['tete', 'Passe en tête']];
 function paintDirs() {
   $('pDirs').innerHTML = [...'abc'].map(k => `<button class="key" type="button" data-d="${k}" aria-pressed="${k === dir}"><b class="dl">${k.toUpperCase()}</b><span></span></button>`).join('');
   $('pDirs').querySelectorAll('button').forEach(b => { const nm = PACKS[b.dataset.d]?.name ?? b.dataset.d.toUpperCase(); b.lastChild.textContent = nm; b.title = nm; b.setAttribute('aria-label', `Direction ${b.dataset.d.toUpperCase()} : ${nm}`); });
