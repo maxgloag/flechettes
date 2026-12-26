@@ -1,6 +1,6 @@
 // Offline shell for the darts counter. Page: network first, cache when offline. Other files: cache first.
-const CACHE = 'flechettes-c4a21dbe4a';
-const FILES = ["/", "/manifest.webmanifest", "/fonts/saira-500.woff2", "/fonts/saira-700.woff2", "/fonts/saira-800.woff2", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
+const CACHE = 'flechettes-4676f80599';
+const FILES = ["/", "/manifest.webmanifest", "/scenes/kit.js?v=4676f80599", "/scenes/cible.js?v=4676f80599", "/scenes/regie.js?v=4676f80599", "/scenes/melange.js?v=4676f80599", "/fonts/saira-500.woff2", "/fonts/saira-700.woff2", "/fonts/saira-800.woff2", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
