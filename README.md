@@ -1,6 +1,6 @@
 # Fléchettes
 
-Compteur de points pour les fléchettes (301, 501, 701), de 1 à 4 joueurs. PWA installable, utilisable hors ligne.
+Compteur de points pour les fléchettes (301, 501, 701), de 1 à 12 joueurs. PWA installable, utilisable hors ligne.
 
 En ligne : https://flechettes.maxime-gloaguen.workers.dev
 

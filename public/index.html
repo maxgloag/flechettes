@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Compteur de fléchettes</title>
-<meta name="claude:search" content="Compteur de points pour les fléchettes en 301, 501 ou 701, avec sortie double, de 1 à 4 joueurs ayant chacun sa couleur. On touche la cible ou un pavé numérique pour noter chaque fléchette. L'habillage imite une retransmission sportive de jeu vidéo : bandeau de score, finition proposée, bandes animées pour les 180, les busts et la victoire, écran de statistiques face à face. Existe en vue paysage pour téléphone.">
+<meta name="claude:search" content="Compteur de points pour les fléchettes en 301, 501 ou 701, avec sortie double, de 1 à 12 joueurs ayant chacun sa couleur. On touche la cible ou un pavé numérique pour noter chaque fléchette. L'habillage imite une retransmission sportive de jeu vidéo : bandeau de score, finition proposée, bandes animées pour les 180, les busts et la victoire, écran de statistiques face à face. Existe en vue paysage pour téléphone.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0c1016">
 <meta name="mobile-web-app-capable" content="yes">
@@ -40,11 +40,13 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .game{--rs:50px;--ns:21px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"gfx" "board" "keys" "note"}
 .game[data-n="3"]{--rs:42px;--ns:19px}
 .game[data-n="4"]{--rs:36px;--ns:18px}
+.game[data-big]{--rs:28px;--ns:17px}
 .gfx{grid-area:gfx}.boardcol{grid-area:board}.keypanel{grid-area:keys}.note{grid-area:note}
 @media(min-width:880px){
   .game{--rs:70px;--ns:26px;gap:16px 26px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"board gfx" "board keys" "board note" "board ."}
   .game[data-n="3"]{--rs:56px;--ns:23px}
   .game[data-n="4"]{--rs:46px;--ns:21px}
+  .game[data-big]{--rs:38px;--ns:20px}
   .boardcol{align-self:start;position:sticky;top:12px}
 }
 @media(orientation:landscape) and (max-height:500px){
@@ -54,10 +56,11 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
   .game{--bs:calc(100dvh - 12px);--rs:40px;--ns:19px;height:var(--bs);gap:6px 14px;grid-template-columns:var(--bs) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"board gfx" "board keys"}
   .game[data-n="3"]{--rs:32px;--ns:17px}
   .game[data-n="4"]{--rs:25px;--ns:15px}
-  .game[data-n="3"] .last,.game[data-n="4"] .last{display:none}
+  .game[data-big]{--rs:21px;--ns:15px}
+  .game[data-n="3"] .last,.game[data-n="4"] .last,.game[data-big] .last,.game[data-big] .row:not(.edit) .avg{display:none}
   .boardcol{height:100%}
   .note{display:none}
-  .gfx{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:5px}
+  .gfx{min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:5px}
   .vol{padding:5px 8px!important}
   .chip{min-height:34px!important;font-size:19px!important}
   .vtot{font-size:32px!important}
@@ -83,6 +86,12 @@ h1{font:800 13px/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;colo
 .row.bad .tag{background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--ct)}
 .row.bad .rem{animation:shake var(--t-shake) 2}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* 5 players and more: two columns, turn order down the first one then the second; the tag stays for screen readers only */
+.game[data-big] .rows{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--half),auto);grid-auto-flow:column;gap:3px 6px}
+.game[data-big] .who{padding:2px 4px 2px 8px}
+.game[data-big] .avg{font-size:11.5px}
+.game[data-big] .rem{min-width:calc(var(--rs) * 1.5 + 22px);padding:0 8px 0 14px;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%)}
+.game[data-big] .tag{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0)}
 
 .vol{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:center;background:var(--panel);padding:8px 10px;border-left:6px solid var(--c)}
 .vlab{font:800 12px/1.1 var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);writing-mode:vertical-rl;transform:rotate(180deg)}
@@ -184,8 +193,8 @@ td{color:var(--dim)}td.best{color:#fff}
 button.row{border:0;padding:0;width:100%;text-align:left}
 .row.edit{min-height:max(44px,calc(var(--rs) * 1.12))}
 .row.edit .avg{line-height:1.6;text-decoration:underline dotted;text-underline-offset:3px}
-.add{min-height:44px;width:100%;background:none;border:2px dashed #4a5870;color:var(--paper);font:800 16px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase}
-.add:hover{border-color:var(--dim)}
+.count{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;text-align:center;border:2px dashed #4a5870;font:800 16px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase}
+.count .key{font-size:26px}
 
 /* sheets: native dialogs */
 .dlg{background:var(--panel);color:var(--paper);border:0;border-top:6px solid var(--pt);box-shadow:0 24px 60px #000;padding:20px;width:min(470px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto}
@@ -219,7 +228,11 @@ button.row{border:0;padding:0;width:100%;text-align:left}
   <section class="gfx" id="gfx" aria-label="Tableau des scores">
     <div class="strip" id="strip"></div>
     <div class="rows" id="rows"></div>
-    <button class="add" type="button" id="addBtn" hidden>+ Ajouter un joueur</button>
+    <div class="count" id="count" role="group" aria-label="Nombre de joueurs" hidden>
+      <button class="key" type="button" id="lessBtn" aria-label="Enlever le dernier joueur">−</button>
+      <output id="countTxt"></output>
+      <button class="key" type="button" id="moreBtn" aria-label="Ajouter un joueur">+</button>
+    </div>
     <div id="vol"></div>
     <div id="msg" aria-live="polite"></div>
     <div class="last" id="last"></div>
@@ -257,7 +270,7 @@ button.row{border:0;padding:0;width:100%;text-align:left}
 
 <dialog class="dlg" id="pDlg" aria-labelledby="pTitle">
   <form id="pForm" novalidate>
-    <h2 id="pTitle"></h2>
+    <h2 id="pTitle">Modifier le joueur</h2>
     <fieldset class="field" id="pPick"><legend>Prénoms déjà utilisés</legend><div class="pick" id="pNames"></div></fieldset>
     <div class="field"><label for="pName" id="pLab">Nouveau prénom</label>
       <input type="text" id="pName" maxlength="18" autocomplete="off" enterkeyhint="done">
@@ -312,13 +325,20 @@ const PAL = [
   {n:'vert', c:'#25a55c', i:'#06140c', t:'#55d98e'},
   {n:'orange', c:'#f0782c', i:'#170a02', t:'#ff9d5c'},
   {n:'rose', c:'#e0569b', i:'#1a0410', t:'#ff8ac6'},
-  {n:'turquoise', c:'#1fb3a8', i:'#03201d', t:'#55e3d7'}
+  {n:'turquoise', c:'#1fb3a8', i:'#03201d', t:'#55e3d7'},
+  {n:'jaune', c:'#e6b91e', i:'#1a1400', t:'#ffd84d'},
+  {n:'violet', c:'#7d55e0', i:'#ffffff', t:'#b79bff'},
+  {n:'citron', c:'#9bc81f', i:'#121a00', t:'#c3ec52'},
+  {n:'gris', c:'#9aa6b4', i:'#0b0d10', t:'#d3dae3'},
+  {n:'marron', c:'#92592f', i:'#ffffff', t:'#d9a477'},
+  {n:'prune', c:'#a02fb0', i:'#ffffff', t:'#e58af4'}
 ];
+const MAX = PAL.length; // players: one colour each
 
 const fresh = () => ({cfg:{start:501, dbl:true, names:['Joueur 1','Joueur 2'], colors:[0,1]}, legs:[], darts:[]});
 // A usable saved game; the old demo game (`sample` flag) counts as nothing saved
 const okGame = g => !!g && !g.sample && Array.isArray(g.legs) && Array.isArray(g.darts) && [301,501,701].includes(g.cfg?.start)
-  && Array.isArray(g.cfg.names) && g.cfg.names.length >= 1 && g.cfg.names.length <= 4 && g.cfg.names.every(x => typeof x === 'string' && x);
+  && Array.isArray(g.cfg.names) && g.cfg.names.length >= 1 && g.cfg.names.length <= MAX && g.cfg.names.every(x => typeof x === 'string' && x);
 const norm = s => s.trim().toLowerCase();
 function loadPlayers() {
   try { const l = JSON.parse(localStorage.getItem('darts-players')); return Array.isArray(l) ? l.filter(x => typeof x === 'string' && x) : []; } catch { return []; }
@@ -757,7 +777,8 @@ function drawChart() {
     ends.push({x:X(j) + 10, y:Y(s.pts[j]) + 5, t:`${narrow && s.nm.length > 7 ? s.nm.slice(0, 6) + '.' : s.nm} ${s.pts[j]}`, c:s.pal.t});
   });
   ends.sort((a, b) => a.y - b.y).forEach((e, k, a) => { if (k && e.y - a[k-1].y < 18) e.y = a[k-1].y + 18; });
-  ends.forEach(e => { h += `<text class="end" x="${e.x}" y="${Math.min(e.y, H - B + 4)}" style="fill:${e.c}">${esc(e.t)}</text>`; });
+  for (let k = ends.length - 1, y = H - B + 4; k >= 0; k--, y -= 18) ends[k].y = Math.min(ends[k].y, y);
+  ends.forEach(e => { h += `<text class="end" x="${e.x}" y="${e.y}" style="fill:${e.c}">${esc(e.t)}</text>`; });
   svg.innerHTML = h;
 }
 const chartRO = new ResizeObserver(drawChart);
@@ -806,7 +827,8 @@ function render() {
   const g = replay(), names = S.cfg.names, over = g.winner >= 0, n = names.length;
   const turn = over ? g.winner : g.p, tp = pcol(turn), root = document.documentElement.style;
   root.setProperty('--pc', tp.c); root.setProperty('--pt', tp.t); root.setProperty('--pi', tp.i);
-  $('game').dataset.n = n;
+  $('game').dataset.n = n; $('game').toggleAttribute('data-big', n > 4);
+  $('rows').style.setProperty('--half', Math.ceil(n / 2));
   const wins = names.map((_, i) => S.legs.filter(w => w === i).length);
   // Pre-game: nothing thrown yet, rows and score bug open their sheets
   const pre = !S.legs.length && !S.darts.length, fmt = `<b>${S.cfg.start}</b> · ${S.cfg.dbl ? 'sortie double' : 'sortie simple'}`;
@@ -816,7 +838,7 @@ function render() {
   $('rows').innerHTML = names.map((nm, i) => {
     const on = !over && i === g.p || i === g.winner, s = g.st[i];
     const bad = !over && !g.cur.length && g.lastBust === i;
-    const avg = pre ? 'Changer le nom' : `Moy. ${s.darts ? fr(s.pts / s.darts * 3) : '–'}${wins[i] ? ` · ${wins[i]} manche${wins[i] > 1 ? 's' : ''}` : ''}`;
+    const avg = pre ? 'Changer le nom' : n > 4 && wins[i] ? `${wins[i]} m. · ${s.darts ? fr(s.pts / s.darts * 3) : '–'}` : `Moy. ${s.darts ? fr(s.pts / s.darts * 3) : '–'}${wins[i] ? ` · ${wins[i]} manche${wins[i] > 1 ? 's' : ''}` : ''}`;
     const tag = i === g.winner ? 'Vainqueur' : bad ? 'Bust' : on ? 'Au lancer' : '';
     return `<${pre ? `button type="button" data-i="${i}" aria-label="Modifier le joueur ${esc(nm)}, ${lives[i]} points"` : 'div'} class="row${on ? ' on' : ''}${bad ? ' bad' : ''}${pre ? ' edit' : ''}" style="${cv(pcol(i))}">
       <span class="tab"></span>
@@ -859,7 +881,8 @@ function render() {
   $('missBtn').disabled = over;
   $('undoBtn').disabled = !S.darts.length;
   $('nextLeg').hidden = !over;
-  $('vol').hidden = $('msg').hidden = $('last').hidden = $('stats').hidden = pre; $('hint').hidden = !pre; $('newBtn').hidden = pre; $('addBtn').hidden = !pre || n >= 4;
+  $('vol').hidden = $('msg').hidden = $('last').hidden = $('stats').hidden = pre; $('hint').hidden = !pre; $('newBtn').hidden = pre; $('count').hidden = !pre;
+  $('countTxt').textContent = `${n} joueur${n > 1 ? 's' : ''}`; $('lessBtn').disabled = n < 2; $('moreBtn').disabled = n >= MAX;
   document.querySelectorAll('#keys button').forEach(b => b.disabled = over || (mult === 3 && b.dataset.n === '25'));
   renderStats(g, over);
 }
@@ -914,43 +937,46 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 }));
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-// Player sheet: edit one player, or add one when i < 0
+// Player sheet: edit one player
 let ed = null;
 const cols = () => S.cfg.names.map((_, k) => (S.cfg.colors?.[k] ?? k) % PAL.length);
 function openPlayer(i) {
-  const add = i < 0, used = S.cfg.names.map(norm), list = loadPlayers().filter(x => !used.includes(norm(x)));
-  ed = {i, c: add ? PAL.findIndex((_, k) => !cols().includes(k)) : cols()[i]};
-  $('pTitle').textContent = add ? 'Ajouter un joueur' : 'Modifier le joueur';
+  const used = S.cfg.names.map(norm), list = loadPlayers().filter(x => !used.includes(norm(x)));
+  ed = {i, c: cols()[i]};
   $('pNames').innerHTML = list.map(x => `<button class="key" type="button" data-name="${esc(x)}">${esc(x)}</button>`).join('');
   $('pPick').hidden = !list.length;
   $('pLab').textContent = list.length ? 'Nouveau prénom' : 'Prénom';
-  $('pName').value = ''; $('pName').placeholder = add ? `Joueur ${S.cfg.names.length + 1}` : S.cfg.names[i];
+  $('pName').value = ''; $('pName').placeholder = S.cfg.names[i];
   $('pErr').hidden = true;
   $('pPal').innerHTML = PAL.map((p, k) => {
     const taken = cols().some((c, j) => j !== i && c === k);
     return `<button class="sw" type="button" data-k="${k}" style="--sw:${p.c}" aria-pressed="${k === ed.c}" aria-label="${p.n}${taken ? ', déjà pris' : ''}"${taken ? ' disabled' : ''}></button>`;
   }).join('');
-  $('pDelBox').hidden = add || S.cfg.names.length < 2;
-  openDlg($('pDlg'), add ? '#addBtn' : `#rows [data-i="${i}"]`);
+  $('pDelBox').hidden = S.cfg.names.length < 2;
+  openDlg($('pDlg'), `#rows [data-i="${i}"]`);
   if (!list.length) $('pName').focus();
 }
 // Returns false (with a message in the sheet) when the name is already in the game
 function applyPlayer(raw) {
-  const {i, c} = ed, names = S.cfg.names, add = i < 0;
+  const {i, c} = ed, names = S.cfg.names;
   let nm = raw.trim().slice(0, 18);
   if (nm && names.some((x, j) => j !== i && norm(x) === norm(nm))) { $('pErr').textContent = 'Ce prénom est déjà dans la partie.'; $('pErr').hidden = false; return false; }
-  if (!nm) {
-    if (!add) nm = names[i];
-    else { let k = names.length + 1; while (names.some(x => norm(x) === `joueur ${k}`)) k++; nm = `Joueur ${k}`; }
-  } else remember(nm);
+  if (nm) remember(nm); else nm = names[i];
   S.cfg.colors = cols();
-  if (add) { names.push(nm); S.cfg.colors.push(c); } else { names[i] = nm; S.cfg.colors[i] = c; }
+  names[i] = nm; S.cfg.colors[i] = c;
   save(); render();
   $('pDlg').close();
   return true;
 }
 $('rows').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) openPlayer(+b.dataset.i); });
-$('addBtn').onclick = () => openPlayer(-1);
+// Number of players: + adds "Joueur N" with the first free colour, - takes the last one out
+$('moreBtn').onclick = () => {
+  const {names} = S.cfg, colors = cols(); if (names.length >= MAX) return;
+  let k = names.length + 1; while (names.some(x => norm(x) === `joueur ${k}`)) k++;
+  names.push(`Joueur ${k}`); S.cfg.colors = [...colors, PAL.findIndex((_, c) => !colors.includes(c))];
+  save(); render();
+};
+$('lessBtn').onclick = () => { if (S.cfg.names.length < 2) return; S.cfg.colors = cols().slice(0, -1); S.cfg.names.pop(); save(); render(); };
 $('pNames').addEventListener('click', e => { const b = e.target.closest('button[data-name]'); if (b) applyPlayer(b.dataset.name); });
 $('pPal').addEventListener('click', e => {
   const b = e.target.closest('.sw'); if (!b || b.disabled) return;
